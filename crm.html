@@ -511,6 +511,7 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f
       <div class="grp">
         <div class="gt">المبيعات</div>
         <button data-tab="customers"><span class="ic">👥</span>العملاء</button>
+        <button data-tab="brokers" id="brokersTabBtn" class="hidden"><span class="ic">🤝</span>الوسطاء والبروكرز</button>
         <button data-tab="pipeline"><span class="ic">🎯</span>الصفقات</button>
         <button data-tab="quotes"><span class="ic">📄</span>عروض الأسعار</button>
         <button data-tab="invoices"><span class="ic">🧾</span>الفواتير</button>
@@ -580,6 +581,19 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f
         <button class="btn" id="newLeadBtn">+ عميل جديد</button>
       </div>
       <div class="card" style="padding:0;overflow:auto;"><div id="customersTableWrap"><div class="loadingNote">بيحمّل العملاء...</div></div></div>
+    </section>
+
+    <section id="view-brokers" class="view">
+      <div class="filterBar">
+        <input type="text" id="brokerSearch" placeholder="دور بالاسم أو الهاتف أو الشركة...">
+        <select id="brokerTypeFilter">
+          <option value="">كل الأنواع</option>
+          <option value="broker">بروكر</option>
+          <option value="intermediary">وسيط</option>
+        </select>
+        <button class="btn" id="newBrokerBtn">+ وسيط / بروكر جديد</button>
+      </div>
+      <div class="card" style="padding:0;overflow:auto;"><div id="brokersTableWrap"><div class="loadingNote">بيحمّل الوسطاء...</div></div></div>
     </section>
 
     <section id="view-pipeline" class="view">
@@ -814,6 +828,7 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f
 
 <div class="overlay" id="assetOverlay"><div class="modal" id="assetModal" style="max-width:600px;"></div></div>
 
+<div class="overlay" id="brokerOverlay"><div class="modal" id="brokerModal" style="max-width:560px;"></div></div>
 <div class="overlay" id="ticketOverlay"><div class="modal" id="ticketModal" style="max-width:520px;"></div></div>
 <div class="overlay" id="maintOverlay"><div class="modal" id="maintModal" style="max-width:520px;"></div></div>
 
@@ -837,6 +852,7 @@ const SUPABASE_URL = 'https://xhgwvszdatqlvlgqiikj.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_4qWmgl6fWMpoU6F_o__ykg_Z0Xy_aJY';
 const ENGINE_FN = SUPABASE_URL + '/functions/v1/compute-quote'; // login only
 const CRM_FN = SUPABASE_URL + '/functions/v1/crm-api';          // everything else
+const BROKERS_FN = SUPABASE_URL + '/functions/v1/brokers-api';  // الوسطاء والبروكرز (أدمن) + تواريخ إضافة العملاء — actions بتبدأ بـ brokers-
 const IDENTITY_FN = SUPABASE_URL + '/functions/v1/customer-identity'; // هوية العميل (أدمن) + العنوان الوطني
 const INVOICE_FN = SUPABASE_URL + '/functions/v1/invoice-api';  // e-invoices (QR, credit notes, numbering)
 const WARRANTY_FN = SUPABASE_URL + '/functions/v1/warranty-api'; // شهادات الضمان: إصدار مرة واحدة من فاتورة مسددة، طباعة اختيارية
@@ -911,7 +927,7 @@ function optHtml(list, current){
 
 async function crmApi(action, payload={}){
   const authField = SESSION.role === 'admin' ? {adminToken: SESSION.token} : {token: SESSION.token};
-  const res = await fetch(action.startsWith('tasks-') ? TASKS_FN : action.startsWith('chk-') ? CHK_FN : (action.startsWith('identity-')||action==='address-set') ? IDENTITY_FN : COMPANY_ACTIONS.has(action) ? COMPANY_FN : action.startsWith('supply-') ? SUPPLY_FN : UNDO_ACTIONS.has(action) ? UNDO_FN : TREASURY_EDIT_ACTIONS.has(action) ? TREASURY_EDIT_FN : (action.startsWith('staff-')||action.startsWith('roles-')) ? STAFF_FN : action.startsWith('extras-') ? EXTRAS_FN : action.startsWith('attach-') ? ATTACH_FN : action.startsWith('proc-') ? PROCUREMENT_FN : action.startsWith('purchasing-') ? PURCHASING_FN : action.startsWith('treasury-') ? TREASURY_FN : action.startsWith('finance-') ? FINANCE_FN : WARRANTY_ACTIONS.has(action) ? WARRANTY_FN : (INVOICE_ACTIONS.has(action) ? INVOICE_FN : (QUOTES_ACTIONS.has(action) ? QUOTES_FN : CRM_FN)), {
+  const res = await fetch(action.startsWith('brokers-') ? BROKERS_FN : action.startsWith('tasks-') ? TASKS_FN : action.startsWith('chk-') ? CHK_FN : (action.startsWith('identity-')||action==='address-set') ? IDENTITY_FN : COMPANY_ACTIONS.has(action) ? COMPANY_FN : action.startsWith('supply-') ? SUPPLY_FN : UNDO_ACTIONS.has(action) ? UNDO_FN : TREASURY_EDIT_ACTIONS.has(action) ? TREASURY_EDIT_FN : (action.startsWith('staff-')||action.startsWith('roles-')) ? STAFF_FN : action.startsWith('extras-') ? EXTRAS_FN : action.startsWith('attach-') ? ATTACH_FN : action.startsWith('proc-') ? PROCUREMENT_FN : action.startsWith('purchasing-') ? PURCHASING_FN : action.startsWith('treasury-') ? TREASURY_FN : action.startsWith('finance-') ? FINANCE_FN : WARRANTY_ACTIONS.has(action) ? WARRANTY_FN : (INVOICE_ACTIONS.has(action) ? INVOICE_FN : (QUOTES_ACTIONS.has(action) ? QUOTES_FN : CRM_FN)), {
     method:"POST",
     headers:{ "Content-Type":"application/json", "Authorization":"Bearer "+SUPABASE_ANON_KEY, "apikey":SUPABASE_ANON_KEY },
     body: JSON.stringify(Object.assign({action}, authField, payload))
@@ -958,6 +974,7 @@ async function enterApp(){
     document.getElementById('rolesTabBtn').classList.remove('hidden');
     document.getElementById('auditTabBtn').classList.remove('hidden');
     document.getElementById('segmentsTabBtn').classList.remove('hidden');
+    document.getElementById('brokersTabBtn').classList.remove('hidden');
     document.getElementById('financeTabBtn').classList.remove('hidden');
     document.getElementById('purchasesTabBtn').classList.remove('hidden');
     document.getElementById('distributeTabBtn').classList.remove('hidden');
@@ -1017,6 +1034,7 @@ document.getElementById('tabsNav').addEventListener('click', (e)=>{
   document.getElementById('view-'+tab).classList.add('active');
   if(tab==='dashboard') loadDashboard();
   if(tab==='customers') loadCustomers();
+  if(tab==='brokers') loadBrokers();
   if(tab==='quotes') loadQuotesTab();
   if(tab==='pipeline') loadPipeline();
   if(tab==='sites') loadSites();
@@ -3508,8 +3526,11 @@ async function loadCustomers(){
     const d = await crmApi('admin-crm-list-customers', params);
     if(!d.customers.length){ wrap.innerHTML = '<div class="loadingNote">مفيش عملاء مطابقين</div>'; return; }
     const today = todayStr();
+    // تاريخ الإضافة مش راجع من crm-api، فبنجيبه من brokers-api (لو فشل القائمة تظهر عادي)
+    let custDates = {};
+    try{ const dd = await crmApi('brokers-customer-dates', {ids: d.customers.map(c=>c.id)}); custDates = dd.dates||{}; }catch(e){ custDates = {}; }
     wrap.innerHTML = `<table class="admtable"><thead><tr>
-      <th>العميل</th><th>الهاتف</th><th>الحالة</th><th>الأولوية</th><th>رأيه في السعر</th><th>المشكلة</th><th>متابعة قادمة</th>
+      <th>العميل</th><th>الهاتف</th><th>تاريخ الإضافة</th><th>آخر تواصل</th><th>الحالة</th><th>رأيه في السعر</th><th>المشكلة</th><th>متابعة قادمة</th>
       </tr></thead><tbody>
       ${d.customers.map(c=>{
         const ds = computeCustomerDisplayStatus(c);
@@ -3517,8 +3538,9 @@ async function loadCustomers(){
         return `<tr data-id="${c.id}">
           <td>${c.name||'<span style="color:var(--muted)">بدون اسم</span>'}</td>
           <td>${c.phone}</td>
+          <td>${fmtDate(c.created_at||(custDates[String(c.id)]))}</td>
+          <td>${fmtDate(c.last_contact_at||c.last_activity_at)}</td>
           <td><span class="tag" style="background:${ds.color}22;color:${ds.color}">${ds.label}</span>${ds.hasOpps?` <span class="tag" style="background:var(--sand);color:var(--muted);">${ds.count} صفقة</span>`:''}</td>
-          <td>${labelOf(SETTINGS.priorities, c.priority)}</td>
           <td>${ds.hasOpps ? '-' : (c.price_feedback ? labelOf(SETTINGS.priceFeedback, c.price_feedback) : '-')}</td>
           <td>${ds.hasOpps ? '-' : (c.blocker_reason ? labelOf(SETTINGS.blockerReasons, c.blocker_reason) : '-')}</td>
           <td class="${overdue?'od':''}">${ds.hasOpps ? '-' : (fmtDate(c.next_follow_up_date)+(overdue?' ⚠':''))}</td>
@@ -3527,6 +3549,90 @@ async function loadCustomers(){
       </tbody></table>`;
     wrap.querySelectorAll('tbody tr').forEach(r=>r.addEventListener('click', ()=>openCustomer(r.dataset.id)));
   }catch(err){ wrap.innerHTML = '<div class="loadingNote">تعذر التحميل: '+err.message+'</div>'; }
+}
+
+
+/* ============ BROKERS — الوسطاء والبروكرز (أدمن فقط) ============ */
+const brokerOverlay = document.getElementById('brokerOverlay');
+brokerOverlay.addEventListener('click', (e)=>{ if(e.target===brokerOverlay) brokerOverlay.classList.remove('show'); });
+const BROKER_TYPES = {broker:'بروكر', intermediary:'وسيط'};
+let BROKERS_CACHE = [];
+let brokerSearchDebounce;
+document.getElementById('brokerSearch').addEventListener('input', ()=>{ clearTimeout(brokerSearchDebounce); brokerSearchDebounce=setTimeout(loadBrokers, 350); });
+document.getElementById('brokerTypeFilter').addEventListener('change', loadBrokers);
+document.getElementById('newBrokerBtn').addEventListener('click', ()=>openBrokerEditor(null));
+
+async function loadBrokers(){
+  const wrap = document.getElementById('brokersTableWrap');
+  wrap.innerHTML = '<div class="loadingNote">بيحمّل الوسطاء...</div>';
+  try{
+    const d = await crmApi('brokers-list', {
+      search: document.getElementById('brokerSearch').value.trim(),
+      type: document.getElementById('brokerTypeFilter').value,
+    });
+    BROKERS_CACHE = d.brokers || [];
+    if(!BROKERS_CACHE.length){ wrap.innerHTML = '<div class="loadingNote">مفيش وسطاء مسجلين — اضغط «+ وسيط / بروكر جديد»</div>'; return; }
+    wrap.innerHTML = `<table class="admtable"><thead><tr>
+      <th>الاسم</th><th>النوع</th><th>الهاتف</th><th>الشركة</th><th>المدينة</th><th>العمولة</th><th>تاريخ الإضافة</th><th>آخر تواصل</th><th>الحالة</th>
+      </tr></thead><tbody>
+      ${BROKERS_CACHE.map(b=>`<tr data-id="${b.id}">
+        <td><b>${escapeHtml(b.name)}</b></td>
+        <td>${BROKER_TYPES[b.broker_type]||escapeHtml(b.broker_type||'')}</td>
+        <td dir="ltr" style="text-align:right;">${escapeHtml(b.phone||'-')}</td>
+        <td>${escapeHtml(b.company||'-')}</td>
+        <td>${escapeHtml(b.city||'-')}</td>
+        <td>${b.commission_pct!=null ? Number(b.commission_pct)+'%' : '-'}</td>
+        <td>${fmtDate(b.created_at)}</td>
+        <td>${fmtDate(b.last_contact_at)}</td>
+        <td>${b.active ? '<span class="tag" style="background:#1f9d5522;color:#1f9d55">نشط</span>' : '<span class="tag" style="background:var(--sand);color:var(--muted)">موقوف</span>'}</td>
+      </tr>`).join('')}
+      </tbody></table>`;
+    wrap.querySelectorAll('tbody tr').forEach(r=>r.addEventListener('click', ()=>openBrokerEditor(r.dataset.id)));
+  }catch(err){ wrap.innerHTML = '<div class="loadingNote">تعذر التحميل: '+escapeHtml(err.message)+'</div>'; }
+}
+
+function openBrokerEditor(brokerId){
+  const b = brokerId ? (BROKERS_CACHE.find(x=>String(x.id)===String(brokerId))||{}) : {};
+  const m = document.getElementById('brokerModal');
+  brokerOverlay.classList.add('show');
+  m.innerHTML = `
+    <div class="mhead"><h2>${brokerId?'تعديل وسيط / بروكر':'وسيط / بروكر جديد'}</h2><button class="closeX" data-close-broker>×</button></div>
+    <div class="grid2">
+      <div><label>الاسم *</label><input type="text" id="br_name" value="${escapeHtml(b.name||'')}"></div>
+      <div><label>النوع</label><select id="br_type">
+        <option value="broker" ${b.broker_type!=='intermediary'?'selected':''}>بروكر</option>
+        <option value="intermediary" ${b.broker_type==='intermediary'?'selected':''}>وسيط</option></select></div>
+      <div><label>رقم الجوال</label><input type="text" id="br_phone" dir="ltr" value="${escapeHtml(b.phone||'')}"></div>
+      <div><label>الشركة / الجهة</label><input type="text" id="br_company" value="${escapeHtml(b.company||'')}"></div>
+      <div><label>المدينة</label><input type="text" id="br_city" value="${escapeHtml(b.city||'')}"></div>
+      <div><label>نسبة العمولة %</label><input type="number" id="br_comm" min="0" max="100" step="0.01" value="${b.commission_pct!=null?b.commission_pct:''}"></div>
+      <div><label>تاريخ آخر تواصل</label><input type="date" id="br_last" value="${b.last_contact_at?String(b.last_contact_at).slice(0,10):''}"></div>
+      <div><label>الحالة</label><select id="br_active"><option value="1" ${b.active!==false?'selected':''}>نشط</option><option value="0" ${b.active===false?'selected':''}>موقوف</option></select></div>
+    </div>
+    <label style="margin-top:10px;display:block;">ملاحظات</label><textarea id="br_notes">${escapeHtml(b.notes||'')}</textarea>
+    <div class="saveBar"><div>${brokerId?'<button class="btn danger" id="delBrokerBtn" type="button">حذف</button>':''}</div><div class="right"><button class="btn" id="saveBrokerBtn" type="button">حفظ</button></div></div>`;
+  m.querySelector('[data-close-broker]').addEventListener('click', ()=>brokerOverlay.classList.remove('show'));
+  m.querySelector('#saveBrokerBtn').addEventListener('click', async ()=>{
+    const name = m.querySelector('#br_name').value.trim();
+    if(!name){ toast('اكتب اسم الوسيط'); return; }
+    const fields = {
+      name, broker_type: m.querySelector('#br_type').value,
+      phone: m.querySelector('#br_phone').value.trim(), company: m.querySelector('#br_company').value.trim(),
+      city: m.querySelector('#br_city').value.trim(), commission_pct: m.querySelector('#br_comm').value,
+      last_contact_at: m.querySelector('#br_last').value || null,
+      active: m.querySelector('#br_active').value === '1', notes: m.querySelector('#br_notes').value.trim(),
+    };
+    try{
+      await crmApi('brokers-save', Object.assign({fields}, brokerId?{brokerId}:{}));
+      toast('اتحفظ ✅'); brokerOverlay.classList.remove('show'); loadBrokers();
+    }catch(err){ toast('خطأ: '+err.message); }
+  });
+  const del = m.querySelector('#delBrokerBtn');
+  if(del) del.addEventListener('click', async ()=>{
+    if(!confirm('حذف «'+(b.name||'')+'» نهائيًا؟')) return;
+    try{ await crmApi('brokers-delete', {brokerId}); toast('اتحذف'); brokerOverlay.classList.remove('show'); loadBrokers(); }
+    catch(err){ toast('خطأ: '+err.message); }
+  });
 }
 
 /* ============ CUSTOMER MODAL ============ */
