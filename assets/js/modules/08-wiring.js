@@ -174,6 +174,7 @@ function staggerIn(container, sig, step = 50, cap = 8){
 }
 
 function render(){
+  const _facetScroll = (document.querySelector('.facet-panel') || {}).scrollTop || 0; // نحافظ على مكان السكرول جوه لوحة التصفية بعد كل إعادة رسم
   syncHeaderRoute();
   if(!repAuthed && !guestMode && currentView!=='admin' && currentView!=='products' && currentView!=='portfolio' && currentView!=='ready' && currentView!=='ready-detail' && currentView!=='irrigation-quick'){ app.innerHTML = renderRepLogin(); wire(); return; }
   if(guestMode && !guestRegistered && currentView!=='admin' && currentView!=='products' && currentView!=='portfolio' && currentView!=='ready' && currentView!=='ready-detail' && currentView!=='irrigation-quick'){ app.innerHTML = renderGuestRegister(); wire(); return; }
@@ -187,6 +188,17 @@ function render(){
   else if(currentView==='admin' && !adminAuthed) app.innerHTML = renderAdminLogin();
   else app.innerHTML = renderAdmin();
   wire();
+  { // bottom sheet التصفية (موبايل): قفل سكرول الصفحة + استرجاع سكرول اللوحة
+    const _open = typeof facetSheetOpen !== 'undefined' && facetSheetOpen && !!document.querySelector('.catalog-shell.facets-open');
+    document.documentElement.classList.toggle('facets-lock', _open);
+    if(_open){ const fp = document.querySelector('.facet-panel'); if(fp) fp.scrollTop = _facetScroll; }
+    // موبايل: شريط الفئات أفقي، فنوصّل الفئة الحالية لمنتصفه (بس لو الشريط ظاهر في الشاشة، عشان الصفحة ما تقفزش)
+    const _nav = document.querySelector('.catalog-nav'), _act = _nav && _nav.querySelector('.catalog-nav-btn.active');
+    if(_act && _nav.scrollWidth > _nav.clientWidth){
+      const r = _nav.getBoundingClientRect();
+      if(r.bottom > 0 && r.top < window.innerHeight) _act.scrollIntoView({ inline:'center', block:'nearest' });
+    }
+  }
   if(currentView === 'products'){
     staggerIn(
       document.querySelector('.pcard2-grid'),
@@ -458,6 +470,9 @@ function wire(){
     }
     const hideUnavailToggle = document.getElementById('hideUnavailableToggle');
     if(hideUnavailToggle) hideUnavailToggle.onchange = e=>{ hideUnavailableProducts = e.target.checked; render(); };
+    // موبايل: فتح/قفل لوحة التصفية (bottom sheet)
+    document.querySelectorAll('[data-openfacets]').forEach(b=>b.onclick=()=>{ facetSheetOpen = true; render(); });
+    document.querySelectorAll('[data-closefacets]').forEach(b=>b.onclick=()=>{ facetSheetOpen = false; render(); });
     // مشاركة المنتج: أيقونة (قائمة المشاركة الأصلية على الجوال، أو نسخ الرابط على الكمبيوتر) + زر واتساب
     const shareInfo = (el)=>{
       const d = el.dataset;
@@ -2017,3 +2032,6 @@ refresh();
   }
 })();
 
+
+// Esc بيقفل لوحة التصفية (موبايل)
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && typeof facetSheetOpen !== 'undefined' && facetSheetOpen){ facetSheetOpen = false; render(); } });
