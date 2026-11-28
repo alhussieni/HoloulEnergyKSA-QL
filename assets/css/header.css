@@ -108,6 +108,21 @@ header.hl-header.top, header.hl-header{
 .hl-icon.wa:hover{filter:brightness(.95); background:var(--hl-wa)}
 .hl-burger{display:none}
 .hl-mob-only{display:none}
+.hl-bars::before{content:"☰"; font-size:16px; line-height:1}
+.hl-header.hl-open .hl-bars::before{content:"✕"}
+
+/* خلفية معتمة تحت الهيدر لما قايمة الموبايل تتفتح (بتتضاف للـ body من site-header.js) */
+.hl-overlay{display:none; position:fixed; inset:0; z-index:49; background:rgba(13,34,54,.45)}
+html.hl-lock .hl-overlay{display:block}
+html.hl-lock, html.hl-lock body{overflow:hidden}
+
+/* أهداف اللمس: 44px على الأقل على الأجهزة اللمسية */
+@media (pointer:coarse){
+  .hl-icon{width:44px; height:44px}
+  .hl-btn{min-height:44px}
+  .hl-link{min-height:44px}
+  .hl-mi{min-height:44px}
+}
 
 /* بحث الـ CRM (بيتحط في الـ actions slot) */
 .hl-header .hl-slot-actions{display:flex; align-items:center; gap:8px}
@@ -127,7 +142,7 @@ header.hl-header.top, header.hl-header{
   .hl-header .hl-slot-actions .gSearchWrap input{width:100%}
   /* القايمة الرئيسية بتبقى صف تحت الهيدر بيتفتح بزرار "الأقسام" */
   .hl-header .hl-main{display:none; order:9; flex:1 1 100%; flex-direction:column; align-items:stretch; margin:0; padding-top:6px; border-top:1px solid var(--hl-line)}
-  .hl-header.hl-open .hl-main{display:flex}
+  .hl-header.hl-open .hl-main{display:flex; max-height:calc(100vh - 76px); max-height:calc(100dvh - 76px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding-bottom:8px}
   .hl-header .hl-link{justify-content:space-between; padding:11px 12px}
   .hl-header .hl-menu{position:static; box-shadow:none; border:0; padding:0 8px 4px; min-width:0; background:transparent}
   .hl-header .hl-menu::before{display:none}

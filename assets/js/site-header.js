@@ -163,7 +163,7 @@
       '<button type="button" class="hl-mi hl-mi-out"' + (logoutId ? ' id="' + esc(logoutId) + '"' : '') +
       (userHidden || !logoutId ? ' style="display:none"' : '') + ' data-hl-logout><span class="hl-ic" aria-hidden="true">🚪</span><span class="hl-mt"><span class="hl-ml">خروج</span></span></button>' +
       '</div></div>' +
-      '<button type="button" class="hl-btn hl-burger no-print" aria-expanded="false" aria-label="الأقسام">الأقسام</button>' +
+      '<button type="button" class="hl-btn hl-burger no-print" aria-expanded="false" aria-label="الأقسام"><span class="hl-bars" aria-hidden="true"></span>الأقسام</button>' +
       '</div></div>';
 
     var start = h.querySelector('[data-hl-start]'), act = h.querySelector('[data-hl-slot-actions]');
@@ -194,24 +194,88 @@
     var burger = h.querySelector('.hl-burger');
     if (burger) burger.addEventListener('click', function (e) {
       e.stopPropagation();
-      var open = !h.classList.contains('hl-open');
-      h.classList.toggle('hl-open', open);
-      burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      setOpen(h, !h.classList.contains('hl-open'));
     });
     // أي ضغطة على لينك جوه القايمة بتقفلها (مهم لما اللينك بيغيّر الـ hash في نفس الصفحة)
     h.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a.hl-mi, a.hl-link');
       if (!a) return;
-      closeAll(); h.classList.remove('hl-open');
+      var wasOpen = h.classList.contains('hl-open');
+      closeAll();
       // الماوس لسه واقف على القايمة → الـ :hover كان هيفضّلها مفتوحة: نقفلها لحد ما الماوس يخرج
       var dd = a.closest('.hl-dd');
       if (dd) { dd.classList.add('hl-shut'); dd.addEventListener('mouseleave', function once() { dd.classList.remove('hl-shut'); dd.removeEventListener('mouseleave', once); }); }
+      // لينك عادي (نفس التبويب) والقايمة مفتوحة بـ entry وهمية: نرجّع الأول (history.back) وبعدين ننتقل،
+      // عشان زرار الرجوع ما يحتاجش ضغطتين. باقي الروابط (tel / واتساب / تبويب جديد / Ctrl+click) بتتقفل القايمة وبس.
+      if (wasOpen && h.__hlPushed && !e.defaultPrevented && e.button === 0 &&
+          !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && !a.target && /^https?:/i.test(a.href)) {
+        e.preventDefault();
+        pendingHref = a.href;
+        setOpen(h, false);
+        setTimeout(runPending, 400); // احتياطي لو popstate ما اتطلقش
+        return;
+      }
+      setOpen(h, false);
     });
   }
-  d.addEventListener('click', function (e) {
-    if (!e.target.closest || !e.target.closest('.hl-dd')) closeAll();
+
+  // ---------- قايمة الموبايل: فتح/قفل + Overlay + قفل السكرول + زرار الرجوع ----------
+  // عند الفتح بنضيف entry وهمية في الـ history (pushState) عشان زرار الرجوع يقفل القايمة بدل ما يطلّع المستخدم من الصفحة.
+  // الحالة محفوظة في h.__hlPushed (مش في history.state) عشان replaceState بتاع الراوتر في 08-wiring.js ما يبوّظهاش.
+  var pendingHref = null;
+  function runPending() {
+    if (!pendingHref) return;
+    var u = pendingHref; pendingHref = null;
+    w.location.href = u;
+  }
+  function ensureOverlay() {
+    var o = d.querySelector('.hl-overlay');
+    if (!o && d.body) {
+      o = d.createElement('div');
+      o.className = 'hl-overlay no-print';
+      o.setAttribute('aria-hidden', 'true');
+      d.body.appendChild(o);
+    }
+    return o;
+  }
+  function setOpen(h, open, viaPop) {
+    if (open === h.classList.contains('hl-open')) return;
+    h.classList.toggle('hl-open', open);
+    var burger = h.querySelector('.hl-burger');
+    if (burger) burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    d.documentElement.classList.toggle('hl-lock', open);
+    if (open) {
+      ensureOverlay();
+      try { w.history.pushState({ hlMenu: 1 }, '', w.location.href); h.__hlPushed = true; } catch (e) { h.__hlPushed = false; }
+    } else {
+      closeAll();
+      if (h.__hlPushed) {
+        h.__hlPushed = false;
+        if (!viaPop) { h.__hlExpectPop = true; try { w.history.back(); } catch (e) { h.__hlExpectPop = false; runPending(); } }
+      }
+    }
+  }
+  function closeMobileMenus() {
+    headers().forEach(function (h) { setOpen(h, false); });
+  }
+  w.addEventListener('popstate', function () {
+    headers().forEach(function (h) {
+      if (h.__hlExpectPop) { h.__hlExpectPop = false; runPending(); return; }   // رجوع بدأناه إحنا (قفل يدوي أو ضغط لينك)
+      if (h.classList.contains('hl-open')) { h.__hlPushed = false; setOpen(h, false, true); }  // المستخدم داس Back
+    });
   });
-  d.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
+  w.addEventListener('resize', function () { if (w.innerWidth > 860) closeMobileMenus(); });
+  w.addEventListener('pageshow', function (e) {
+    if (e.persisted && !d.querySelector('header.hl-header.hl-open')) d.documentElement.classList.remove('hl-lock');
+  });
+
+  d.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t.closest || !t.closest('.hl-dd')) closeAll();
+    // ضغطة بره الهيدر (أو على الـ overlay) بتقفل قايمة الموبايل
+    if (!t.closest || !t.closest('header.hl-header')) closeMobileMenus();
+  });
+  d.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeAll(); closeMobileMenus(); } });
 
   // ---------- المحتوى الديناميكي (حسب الجلسة) ----------
   function logout() {
