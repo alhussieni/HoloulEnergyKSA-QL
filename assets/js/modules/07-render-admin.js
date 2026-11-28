@@ -355,6 +355,7 @@ let selectedCategoryIdx = null;
 let selectedProduct = null; // {catIdx, rowIdx} when viewing a single product's detail page
 let productsGlobalSearch = ''; // search box on the level-1 "all categories" landing page
 let hideUnavailableProducts = false; // toggle on the level-2 category page
+let facetSheetOpen = false; // الموبايل: لوحة التصفية بتفتح كـ bottom sheet (بتتقفل أوتوماتيك خارج صفحة الفئة)
 let cachedPortfolio = null; // fetched lazily when the portfolio tab opens
 let portfolioLoading = false;
 let portfolioError = null;
@@ -1524,7 +1525,7 @@ function renderProducts(){
         ` : `
           ${allSpecRows.length ? `<table class="admtable">
             <tbody>
-              ${allSpecRows.map(([k,v])=>`<tr><td style="font-weight:600;width:150px">${k}</td><td class="num">${v}</td></tr>`).join('')}
+              ${allSpecRows.map(([k,v])=>`<tr><td class="spec-k" style="font-weight:600">${k}</td><td class="num">${v}</td></tr>`).join('')}
             </tbody>
           </table>` : `<div class="note">لا توجد مواصفات مفصّلة لهذا المنتج بعد.</div>`}
         `}
@@ -1554,8 +1555,13 @@ function renderProducts(){
       productSpecFilter.forEach(v=>activeChips.push({label:v, kind:'spec', value:v}));
 
       // Facet panel rendered inside the persistent sidebar (below the category nav).
+      const activeFacetCount = productBrandFilter.size + productSpecFilter.size + (hideUnavailableProducts ? 1 : 0);
       categoryFacetsHtml = `
-      <div class="facet-panel">
+      <div class="facet-panel" role="dialog" aria-label="تصفية المنتجات">
+        <div class="facet-sheet-head">
+          <div class="facet-sheet-title">تصفية المنتجات</div>
+          <button type="button" class="facet-close" data-closefacets aria-label="إغلاق">✕</button>
+        </div>
         <div class="facet-panel-title">تصفية المنتجات</div>
         ${Object.keys(facets.brandCounts).length>1 ? `
         <div class="facet-group">
@@ -1580,6 +1586,9 @@ function renderProducts(){
           <span class="lbl">إخفاء غير المتاح</span>
         </label>
         ${(productBrandFilter.size||productSpecFilter.size||categorySearchQuery||hideUnavailableProducts) ? `<button class="btn ghost small full" id="clearCategoryFiltersBtn" style="margin-top:8px">🔄 مسح كل الفلاتر</button>` : ''}
+        <div class="facet-sheet-foot">
+          <button type="button" class="btn teal full" data-closefacets>عرض ${total} منتج</button>
+        </div>
       </div>`;
 
       innerHtml = `
@@ -1592,6 +1601,7 @@ function renderProducts(){
         <div class="note" style="color:var(--bad);font-weight:600;margin-bottom:10px">⚠️ الأسعار بدون ضريبة القيمة المضافة (15%)</div>
         <div class="catalog-toolbar">
           <input type="text" id="productSearch" placeholder="ابحث عن منتج..." value="${categorySearchQuery}">
+          <button type="button" class="btn ghost facet-open-btn" data-openfacets aria-haspopup="dialog">🎛 تصفية${activeFacetCount ? ` (${activeFacetCount})` : ''}</button>
           <select id="productSortSelect">
             <option value="default" ${productSort==='default'?'selected':''}>ترتيب حسب: الأكثر مبيعًا</option>
             <option value="price_asc" ${productSort==='price_asc'?'selected':''}>الأقل سعرًا</option>
@@ -1730,7 +1740,8 @@ function renderProducts(){
     ${categoryFacetsHtml}
   </aside>`;
 
-  return `<div class="catalog-shell">${sidebarHtml}<div class="catalog-main">${innerHtml}</div></div>${renderProductCartBar()}`;
+  if(!categoryFacetsHtml) facetSheetOpen = false; // اللوحة موجودة بس في صفحة الفئة
+  return `<div class="catalog-shell${facetSheetOpen?' facets-open':''}">${sidebarHtml}<div class="facet-backdrop" data-closefacets></div><div class="catalog-main">${innerHtml}</div></div>${renderProductCartBar()}`;
 }
 
 

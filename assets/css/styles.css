@@ -776,3 +776,130 @@ html.embed-mode body{ padding-top:0; }
 .detail-cta .share-wa-btn{margin-bottom:0;font-size:13.5px;}
 .detail-datasheet{font-size:13.5px;font-weight:700;color:var(--teal-dark);text-decoration:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;}
 .detail-datasheet:hover{text-decoration:underline;}
+
+/* =====================================================================
+   صفحة المنتجات — تحسينات الموبايل
+   (<=900px: شريط الفئات + bottom sheet للتصفية · <=640px: كروت بعمودين، أهداف لمس 44px، خطوط أكبر)
+   ===================================================================== */
+.facet-open-btn,.facet-sheet-head,.facet-sheet-foot,.facet-backdrop{display:none;}
+.spec-k{width:150px;}
+
+@media (max-width:900px){
+  /* iOS بيعمل zoom تلقائي على الحقل لو حجم الخط أقل من 16px */
+  .catalog-shell input:not([type=checkbox]):not([type=radio]):not([type=file]),
+  .catalog-shell select,
+  .modal-box input:not([type=checkbox]):not([type=radio]):not([type=file]),
+  .modal-box select,.modal-box textarea,
+  .cart-panel input:not([type=checkbox]):not([type=radio]):not([type=file]){font-size:16px;}
+
+  /* الفئات: صف chips واحد بسكرول أفقي بدل ما يملا الشاشة */
+  .catalog-shell{gap:10px;}
+  .catalog-sidebar{flex:0 0 auto;padding:8px 10px;} /* flex-basis:230px القديم كان بيتحول لارتفاع ثابت في العرض العمودي */
+  .catalog-sidebar-head{display:none;}
+  .catalog-nav{flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-top:0;padding:2px 0 6px;-webkit-overflow-scrolling:touch;scrollbar-width:none;scroll-snap-type:x proximity;}
+  .catalog-nav::-webkit-scrollbar{display:none;}
+  .catalog-nav-btn{flex:0 0 auto;width:auto;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:20px;background:#fff;white-space:nowrap;scroll-snap-align:start;}
+  .catalog-nav-btn.active{border-color:transparent;}
+  .catalog-nav-btn .lbl{max-width:none;overflow:visible;flex:0 0 auto;}
+
+  /* التصفية: bottom sheet */
+  .facet-open-btn{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:44px;}
+  .catalog-sidebar .facet-panel{display:none;position:fixed;inset-inline:0;bottom:0;z-index:620;margin:0;padding:0 16px;max-height:80vh;max-height:80dvh;overflow-y:auto;overscroll-behavior:contain;background:#fff;border:0;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(13,52,82,.28);}
+  .catalog-shell.facets-open .facet-panel{display:block;}
+  .facet-panel-title{display:none;}
+  .facet-sheet-head{display:flex;position:sticky;top:0;z-index:1;align-items:center;justify-content:space-between;background:#fff;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:8px;}
+  .facet-sheet-title{font-weight:800;font-size:16px;color:var(--night);}
+  .facet-close{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:16px;color:var(--muted);cursor:pointer;}
+  .facet-sheet-foot{display:block;position:sticky;bottom:0;background:#fff;padding:12px 0 calc(12px + env(safe-area-inset-bottom));margin-top:8px;border-top:1px solid var(--line);}
+  .facet-sheet-foot .btn{min-height:48px;font-size:15px;}
+  .catalog-shell.facets-open .facet-backdrop{display:block;position:fixed;inset:0;z-index:610;background:rgba(13,34,54,.5);}
+  html.facets-lock,html.facets-lock body{overflow:hidden;}
+  .facet-group-title{font-size:13px;}
+  .facet-check{min-height:44px;padding:8px 2px;gap:10px;font-size:14.5px;}
+  .facet-check input{width:20px;height:20px;}
+  .facet-check .cnt{font-size:12px;}
+  .facet-panel .btn.small{min-height:44px;font-size:14px;}
+}
+
+@media (max-width:640px){
+  /* الشريط العلوي: بحث / تصفية + ترتيب / طريقة العرض */
+  .catalog-toolbar{gap:8px;}
+  .catalog-toolbar #productSearch{flex:1 1 100%;min-height:44px;}
+  .catalog-toolbar select{min-height:44px;}
+  .catalog-toolbar #productSortSelect{flex:1 1 0;min-width:0;}
+  .catalog-toolbar #productsPerPageSelect{display:none;}
+  .catalog-toolbar .viewmode-toggle{flex:1 1 100%;margin-top:0;}
+  .viewmode-toggle{display:flex;width:100%;}
+  .viewmode-toggle button{flex:1;min-height:44px;font-size:14px;white-space:nowrap;}
+  .filter-chip{min-height:36px;padding:6px 12px;font-size:12.5px;}
+
+  /* كروت الفئات: عمودين */
+  .category-grid:not(.view-list){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .category-card{aspect-ratio:1.2/1;}
+  .category-card .noimg{font-size:34px;}
+  .category-card .overlay{padding:24px 10px 8px;}
+  .category-card .overlay h3{font-size:13.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .category-card .overlay .count{font-size:11.5px;}
+
+  /* كروت المنتجات: عمودين + كارت أخف */
+  .pcard2-grid:not(.view-list){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;}
+  .pcard2-photo{aspect-ratio:1/1;}
+  .pcard2-body{padding:10px 10px 4px;}
+  .pcard2-brand{font-size:11px;}
+  .pcard2-name{font-size:13.5px;line-height:1.45;margin:2px 0 6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:calc(2 * 1.45em);}
+  .pcard2-spec{font-size:11.5px;line-height:1.4;}
+  .pcard2-spec:nth-child(n+3){display:none;}
+  .pcard2-price{font-size:15.5px;margin-bottom:8px;}
+  .pcard2-price small{display:block;margin:0;font-size:11px;}
+  .pcard2-price .price-tbd{font-size:12px;}
+  .pcard2 .pcard2-actions{flex-direction:column;gap:6px;padding:0 10px 10px;}
+  .pcard2 .pcard2-actions .btn{flex:0 0 auto;width:100%;min-height:44px;padding:8px;font-size:13px;}
+  .pcard2-badge,.unavail-chip{font-size:11px;}
+
+  /* زرار السلة على الكارت: أيقونة بحجم لمس 44px (الـ checkbox نفسه مخفي فوق الأيقونة) */
+  .pcard2>.pcard2-cartcheck{top:8px;inset-inline-end:8px;width:44px;height:44px;padding:0;gap:0;justify-content:center;border-radius:50%;}
+  .pcard2>.pcard2-cartcheck input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+  .pcard2>.pcard2-cartcheck span{font-size:0;}
+  .pcard2>.pcard2-cartcheck span::before{content:"🛒";font-size:19px;}
+  .pcard2>.pcard2-cartcheck:has(input:checked) span::before{content:"✓";font-size:22px;font-weight:800;color:var(--teal-dark);}
+  .pcard2>.pcard2-cartcheck:has(input:focus-visible){outline:2px solid var(--teal);outline-offset:2px;}
+
+  /* وضع "ليستة": صف أفقي (صورة + بيانات) والأزرار تحتهم */
+  .pcard2-grid.view-list .pcard2{flex-direction:row;flex-wrap:wrap;align-items:flex-start;}
+  .pcard2-grid.view-list .pcard2-photo{width:104px;flex:0 0 104px;aspect-ratio:1/1;margin:10px;}
+  .pcard2-grid.view-list .pcard2-body{flex:1 1 0;min-width:0;padding:10px 0 4px;padding-inline-end:56px;}
+  .pcard2-grid.view-list .pcard2-specs{flex-direction:column;gap:3px;}
+  .pcard2-grid.view-list .pcard2-actions{flex:1 1 100%;flex-direction:row;padding:0 10px 10px;}
+  .pcard2-grid.view-list .pcard2-actions .btn{flex:1;width:auto;}
+
+  /* نتائج البحث العام (model-card): السعر والزرار في صف تحت الاسم */
+  .model-list .model-card{flex-wrap:wrap;}
+  .model-list .model-card .body{flex:1 1 0;}
+  .model-list .model-card .side{flex:1 1 100%;flex-direction:row;justify-content:space-between;align-items:center;text-align:start;}
+  .model-card .name{font-size:14px;}
+  .model-card .specs span{font-size:11.5px;}
+  .model-card .price{font-size:15px;}
+  .model-card .price small{display:inline;margin-inline-start:4px;font-size:11px;}
+  .model-card .side .btn{min-height:44px;}
+
+  /* ترقيم الصفحات + breadcrumbs + السلة */
+  .pg-btn{min-width:44px;min-height:44px;font-size:14px;}
+  .crumbs{gap:2px 6px;}
+  .crumbs button{min-height:36px;padding:6px 2px;font-size:13px;}
+  .cart-bar{min-height:48px;}
+  .cart-qty-btn{width:36px;height:36px;font-size:18px;}
+  .cart-qty-input{width:48px;height:36px;}
+  .cart-panel-row .rm{min-width:36px;min-height:36px;font-size:16px;}
+
+  /* في صفحة المنتجات: زرار "عرض سعر" العايم بيغطي زرار الكارت، فنخلّي الواتساب بس */
+  body:has(.catalog-shell) .fab-quote{display:none;}
+
+  /* صفحة تفاصيل المنتج */
+  .detail-split .photo{aspect-ratio:4/3;padding:12px;}
+  .detail-title{font-size:21px;}
+  .spec-k{width:42%;}
+  .detail-tabs-nav button{flex:1;min-height:44px;}
+  .share-icon-btn{width:44px;height:44px;}
+  .detail-actions-row{flex-direction:column;}
+  .detail-cta .detail-actions-row>*{flex:0 0 auto;min-height:48px;}
+}
