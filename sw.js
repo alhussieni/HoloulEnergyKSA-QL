@@ -2,7 +2,7 @@
 const V = 'holoul-shell-v1';
 const PRECACHE = [
   'home.html', 'login.html', 'crm.html', 'manifest.webmanifest',
-  'assets/js/holoul-auth.js', 'assets/js/holoul-offline.js', 'assets/js/site-header.js',
+  'assets/js/holoul-auth.js', 'assets/js/holoul-offline.js', 'assets/js/caller-lookup-ui.js', 'assets/js/site-header.js',
   'assets/js/invoices-report.js', 'assets/js/customer-identity-ui.js', 'assets/js/locale-fix.js',
   'assets/css/header.css', 'assets/css/styles.css', 'assets/css/unified-font.css', 'assets/logo.png'
 ];

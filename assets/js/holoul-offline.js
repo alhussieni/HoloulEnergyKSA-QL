@@ -403,6 +403,16 @@
     if (w.document.readyState === 'loading') w.document.addEventListener('DOMContentLoaded', start); else start();
   }
 
+  // صفحة الـCRM فقط: حمّل واجهة «إشعار المتصل» (مستقلة عن تفعيل الأوفلاين) بدون تعديل crm.html
+  if (w.document && /crm\.html$/i.test(w.location ? w.location.pathname : '')) {
+    var loadCallerUi = function () {
+      if (w.document.querySelector('script[data-hl-caller]')) return;
+      var sc = w.document.createElement('script'); sc.src = 'assets/js/caller-lookup-ui.js'; sc.async = true;
+      sc.setAttribute('data-hl-caller', '1'); w.document.head.appendChild(sc);
+    };
+    if (w.document.readyState === 'loading') w.document.addEventListener('DOMContentLoaded', loadCallerUi); else loadCallerUi();
+  }
+
   w.HoloulOffline = {
     enabled: enabled, init: init, wrapCrmApi: wrapCrmApi, syncNow: syncNow, wipeReadCache: wipeReadCache,
     list: allOps, _pure: { computeState: computeState, reasonText: reasonText }
