@@ -16,15 +16,24 @@
   main{max-width:980px; margin:0 auto; padding:26px 20px 40px}
   h2{margin:0 0 4px; font-size:22px; font-weight:800; color:var(--night)}
   .sub{margin:0 0 22px; color:var(--muted); font-size:14px}
-  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px}
+  .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:16px}
+  /* كارت: padding 24 (المسافة الداخلية أصغر من الحافة) · border 1px + ظل خفيف طبقتين · radius متدرّج · lift 4px/200ms للماوس بس */
   a.tile{
-    display:flex; gap:14px; align-items:flex-start; text-decoration:none; color:inherit; background:var(--card);
-    border:1.5px solid var(--line); border-radius:15px; padding:18px; transition:transform .12s, box-shadow .12s, border-color .12s;
+    display:flex; gap:16px; align-items:flex-start; text-decoration:none; color:inherit; background:var(--card);
+    border:1px solid var(--line); border-radius:20px; padding:24px;
+    box-shadow:0 1px 2px rgba(13,52,82,.04), 0 6px 18px rgba(13,52,82,.06);
+    transition:transform .2s ease, box-shadow .2s ease, border-color .2s ease;
   }
-  a.tile:hover,a.tile:focus-visible{transform:translateY(-2px); border-color:var(--teal); box-shadow:0 8px 22px rgba(13,52,82,.12); outline:none}
-  .ic{flex:none; width:46px; height:46px; border-radius:12px; background:var(--teal-tint); display:flex; align-items:center; justify-content:center; font-size:24px}
-  .tile h3{margin:0 0 3px; font-size:16px; font-weight:800; color:var(--night)}
+  @media (hover:hover){
+    a.tile:hover{transform:translateY(-4px); border-color:var(--teal); box-shadow:0 2px 4px rgba(13,52,82,.05), 0 14px 30px rgba(13,52,82,.12)}
+  }
+  a.tile:active{transform:scale(.985)}
+  a.tile:focus-visible{border-color:var(--teal); outline:2px solid var(--teal); outline-offset:2px}
+  .ic{flex:none; width:48px; height:48px; border-radius:14px; background:var(--teal-tint); display:flex; align-items:center; justify-content:center; font-size:24px}
+  .tile h3{margin:0 0 4px; font-size:17px; font-weight:800; line-height:1.35; color:var(--night)}
   .tile p{margin:0; font-size:13px; color:var(--muted); line-height:1.6}
+  @media (max-width:560px){ a.tile{padding:20px; gap:14px} }
+  @media (prefers-reduced-motion:reduce){ a.tile{transition:none} a.tile:hover,a.tile:active{transform:none} }
   .state{text-align:center; color:var(--muted); padding:60px 0; font-size:15px}
 </style>
 </head>
