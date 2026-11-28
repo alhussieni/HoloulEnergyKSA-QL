@@ -62,7 +62,19 @@
     if(!s){ HoloulAuth.goLogin('home.html'); return; }
     if(window.HLHeader) HLHeader.refresh();
     $('hello').textContent = 'أهلاً، ' + s.user.displayName;
-    var mods = s.modules || [];
+    var mods = (s.modules || []).slice();
+    // كروت إضافية (قائمة المنتجات + البورتفوليو): للأدمن والمندوب بس، بتتحط بعد الحاسبات مباشرة.
+    // لو السيرفر بعتها بنفسه (نفس المفتاح) ما بنكررهاش.
+    var kinds = (s.user && s.user.kinds) || [];
+    if(kinds.indexOf('admin') > -1 || kinds.indexOf('rep') > -1){
+      var extra = [
+        { key:'products',  label:'قائمة المنتجات', desc:'كتالوج المنتجات والأسعار والمواصفات', icon:'📦', url:'index.html#Products' },
+        { key:'portfolio', label:'البورتفوليو',    desc:'مشاريعنا السابقة وشركاء النجاح',      icon:'🖼️', url:'index.html#Portfolio' }
+      ].filter(function(x){ return !mods.some(function(m){ return m.key === x.key; }); });
+      var at = -1;
+      mods.forEach(function(m, i){ if(m.key === 'pump' || m.key === 'calculator') at = i; });
+      Array.prototype.splice.apply(mods, [at + 1, 0].concat(extra));
+    }
     var box = $('mods');
     if(!mods.length){ box.className = 'state'; box.textContent = 'مفيش صفحات متاحة لحسابك دلوقتي. كلّم الأدمن.'; return; }
     box.className = 'grid';
