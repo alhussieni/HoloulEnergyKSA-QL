@@ -1,5 +1,5 @@
 /* HoloulEnergy — Service Worker (مسودة). يخزّن هيكل التطبيق فقط؛ لا يلمس أي طلب لـ Supabase/APIs. */
-const V = 'holoul-shell-v1';
+const V = 'holoul-shell-v2'; // غيّر الرقم مع كل نشر مهم عشان الكاش القديم يتمسح
 const PRECACHE = [
   'home.html', 'login.html', 'crm.html', 'manifest.webmanifest',
   'assets/js/holoul-auth.js', 'assets/js/holoul-offline.js', 'assets/js/caller-lookup-ui.js', 'assets/js/site-header.js',
@@ -18,8 +18,9 @@ function networkFirst(req) {
     let done = false;
     const t = setTimeout(() => {
       caches.match(req, { ignoreSearch: true }).then((m) => { if (m && !done) { done = true; resolve(m); } });
-    }, 4000);
-    fetch(req).then((r) => {
+    }, 6000);
+    // cache:'no-cache' = يتخطى كاش المتصفح (GitHub Pages max-age=600) ويسأل السيرفر دايمًا
+    fetch(req, { cache: 'no-cache' }).then((r) => {
       clearTimeout(t);
       if (r && r.ok) { const cp = r.clone(); caches.open(V).then((c) => c.put(req, cp)); }
       if (!done) { done = true; resolve(r); }
