@@ -139,6 +139,9 @@
       '</a>' +
 
       '<nav class="hl-main no-print" aria-label="التنقل الرئيسي">' +
+      // رأس الدرج (موبايل): اسم المستخدم + إغلاق
+      '<div class="hl-dr-head"><div class="hl-dr-who"><span class="hl-dr-av" aria-hidden="true">👤</span><div><b data-hl-dr-name>زائر</b><small data-hl-dr-sub>حلول الطاقة</small></div></div>' +
+      '<button type="button" class="hl-dr-x" aria-label="إغلاق القائمة">✕</button></div>' +
       '<div class="hl-dd hl-dd-calcs">' +
       '<button type="button" class="hl-link" aria-haspopup="true" aria-expanded="false">الحاسبات</button>' +
       '<div class="hl-menu" role="menu">' + NAV.calcs.map(ddItem).join('') + '</div>' +
@@ -148,6 +151,8 @@
       // على الشاشات الصغيرة أيقونتا الاتصال/الواتساب بتنتقل لهنا عشان اسم الشركة ياخد مساحته
       '<div class="hl-mob-only"><a class="hl-link" href="tel:+' + PHONE + '">📞 اتصال</a>' +
       '<a class="hl-link" href="https://wa.me/' + PHONE + '" target="_blank" rel="noopener">💬 واتساب</a></div>' +
+      // آخر الدرج (موبايل): حسابي (CRM / بوابة الموظف / PD) + خروج أو دخول
+      '<div class="hl-dr-foot" data-hl-dr-foot></div>' +
       '</nav>' +
 
       '<div class="hl-actions">' +
@@ -163,7 +168,7 @@
       '<button type="button" class="hl-mi hl-mi-out"' + (logoutId ? ' id="' + esc(logoutId) + '"' : '') +
       (userHidden || !logoutId ? ' style="display:none"' : '') + ' data-hl-logout><span class="hl-ic" aria-hidden="true">🚪</span><span class="hl-mt"><span class="hl-ml">خروج</span></span></button>' +
       '</div></div>' +
-      '<button type="button" class="hl-btn hl-burger no-print" aria-expanded="false" aria-label="الأقسام"><span class="hl-bars" aria-hidden="true"></span>الأقسام</button>' +
+      '<button type="button" class="hl-btn hl-burger no-print" aria-expanded="false" aria-label="القائمة"><span class="hl-bars" aria-hidden="true"></span>القائمة</button>' +
       '</div></div>';
 
     var start = h.querySelector('[data-hl-start]'), act = h.querySelector('[data-hl-slot-actions]');
@@ -212,6 +217,9 @@
     });
     // أي ضغطة على لينك جوه القايمة بتقفلها (مهم لما اللينك بيغيّر الـ hash في نفس الصفحة)
     h.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('.hl-dr-x')) { setOpen(h, false); return; }
+      var lo = e.target.closest && e.target.closest('[data-hl-logout2]');
+      if (lo) { var real = h.querySelector('[data-hl-logout]'); setOpen(h, false); if (real) real.click(); return; }
       var a = e.target.closest && e.target.closest('a.hl-mi, a.hl-link');
       if (!a) return;
       var wasOpen = h.classList.contains('hl-open');
@@ -237,6 +245,14 @@
   // عند الفتح بنضيف entry وهمية في الـ history (pushState) عشان زرار الرجوع يقفل القايمة بدل ما يطلّع المستخدم من الصفحة.
   // الحالة محفوظة في h.__hlPushed (مش في history.state) عشان replaceState بتاع الراوتر في 08-wiring.js ما يبوّظهاش.
   var pendingHref = null;
+  // اسم المستخدم في رأس الدرج (الصفحات اللي بتكتب الاسم بنفسها بتكتبه متأخر، فبنقرأه وقت الفتح)
+  function fillDrawer(h) {
+    var s = session(), btn = h.querySelector('.hl-um-btn');
+    var nm = ((btn && btn.textContent) || '').replace(/^[^\u0600-\u06FFA-Za-z0-9]+/, '').trim() || (s && s.user && s.user.displayName) || '';
+    var n = h.querySelector('[data-hl-dr-name]'), sub = h.querySelector('[data-hl-dr-sub]');
+    if (n) n.textContent = nm || (s ? 'حسابي' : 'زائر');
+    if (sub) sub.textContent = s ? 'مسجّل الدخول' : 'غير مسجّل';
+  }
   function runPending() {
     if (!pendingHref) return;
     var u = pendingHref; pendingHref = null;
@@ -259,6 +275,7 @@
     if (burger) burger.setAttribute('aria-expanded', open ? 'true' : 'false');
     d.documentElement.classList.toggle('hl-lock', open);
     if (open) {
+      fillDrawer(h);
       ensureOverlay();
       try { w.history.pushState({ hlMenu: 1 }, '', w.location.href); h.__hlPushed = true; } catch (e) { h.__hlPushed = false; }
     } else {
@@ -310,6 +327,22 @@
         '<span class="hl-mt"><span class="hl-ml">' + esc(it.label) + '</span></span></a>';
     }).join('');
 
+    var foot = h.querySelector('[data-hl-dr-foot]');
+    if (foot) {
+      var here = (w.location.pathname.split('/').pop() || 'index.html') + (w.location.search || '');
+      if (s) {
+        foot.innerHTML = '<div class="hl-dr-t">حسابي</div>' + items.filter(function (it) {
+          var seg = ''; try { var uu = new URL(abs(it.url)); seg = (uu.pathname.split('/').pop() || '') + uu.search; } catch (e) {}
+          return seg !== here;
+        }).map(function (it) {
+          return '<a class="hl-link" href="' + esc(abs(it.url)) + '">' + esc(it.icon) + ' ' + esc(it.label) + '</a>';
+        }).join('') + '<button type="button" class="hl-link hl-dr-out" data-hl-logout2>🚪 خروج</button>';
+      } else {
+        var nx = here + (w.location.hash || '');
+        var lh = abs(NAV.login) + (/^[A-Za-z0-9._-]+\.html([?#][^\s]*)?$/.test(nx) ? '?next=' + encodeURIComponent(nx) : '');
+        foot.innerHTML = '<a class="hl-link" href="' + esc(lh) + '">🔑 تسجيل الدخول</a>';
+      }
+    }
     var login = h.querySelector('[data-hl-login]');
     if (login) {
       login.hidden = !!s;

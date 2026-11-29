@@ -56,7 +56,26 @@ nav.side button:not(.active):hover{background:var(--sand);}
 nav.side a.siteLnk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:600;font-size:13.5px;line-height:1.35;}
 nav.side a.siteLnk:hover{background:var(--sand);}
 nav.side a.siteLnk .ic{width:22px;text-align:center;font-size:16px;flex:none;}
-nav.side .grp.siteGrp{display:none;border-top:1px solid var(--line);padding-top:10px;margin-top:18px;}
+nav.side .grp.siteGrp{display:none;margin-top:14px;}
+.sbUser{display:none;}
+@media(max-width:900px){
+  /* رأس القايمة: المستخدم + خروج (ثابت فوق وانت بتسكرول) */
+  .sbUser{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-18px;z-index:2;background:#fff;margin:-18px -12px 10px;padding:18px 14px 12px;border-bottom:1px solid var(--line);}
+  .sbUser .who{display:flex;align-items:center;gap:10px;min-width:0;font-weight:800;color:var(--night);}
+  .sbUser .av{width:38px;height:38px;border-radius:50%;background:var(--sun);display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;}
+  .sbUser .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .sbUser .out{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-family:'Cairo';font-weight:700;font-size:12.5px;color:var(--bad);cursor:pointer;flex:none;}
+  /* أزرار أصغر شوية (لسه مناسبة للمس) */
+  nav.side button{padding:7px 12px;min-height:42px;}
+  nav.side a.siteLnk{padding:8px 12px;min-height:42px;}
+  nav.side .grp{margin-top:8px;}
+  /* الأقسام القابلة للطي */
+  nav.side .grp.acc>.gt{display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:10px 12px;margin:0;font-size:13px;font-weight:800;color:var(--night);background:var(--sand);border-radius:9px;user-select:none;}
+  nav.side .grp.acc>.gt::after{content:'▾';font-size:12px;opacity:.7;transition:transform .2s;}
+  nav.side .grp.acc.open>.gt::after{transform:rotate(180deg);}
+  nav.side .grp.acc:not(.open)>button,nav.side .grp.acc:not(.open)>a{display:none;}
+  nav.side .grp.acc.open>.gt{margin-bottom:2px;}
+}
 @media(max-width:860px){
   nav.side .grp.siteGrp{display:flex !important;}
   #app>header.hl-header .hl-burger,#app>header.hl-header .hl-main{display:none !important;}
@@ -545,47 +564,45 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f
   <script src="assets/js/site-header.js"></script>
 
   <aside class="sidebar" id="sidebar">
+    <div class="sbUser" id="sbUser"></div>
     <nav class="side" id="tabsNav" aria-label="التنقل الرئيسي">
       <div class="grp">
         <button class="active" data-tab="dashboard"><span class="ic">🏠</span>لوحة المتابعة</button>
-      </div>
-      <div class="grp">
-        <div class="gt">المبيعات</div>
+        <button data-tab="tasks" id="tasksTabBtn"><span class="ic">✅</span>المهام</button>
         <button data-tab="customers"><span class="ic">👥</span>العملاء</button>
-        <button data-tab="brokers" id="brokersTabBtn" class="hidden"><span class="ic">🤝</span>الوسطاء والبروكرز</button>
-        <button data-tab="pipeline"><span class="ic">🎯</span>الصفقات</button>
         <button data-tab="quotes"><span class="ic">📄</span>عروض الأسعار</button>
+      </div>
+      <div class="grp acc" data-g="sales">
+        <div class="gt" role="button" tabindex="0">المبيعات</div>
+        <button data-tab="pipeline"><span class="ic">🎯</span>الصفقات</button>
+        <button data-tab="brokers" id="brokersTabBtn" class="hidden"><span class="ic">🤝</span>الوسطاء والبروكرز</button>
         <button data-tab="invoices"><span class="ic">🧾</span>الفواتير</button>
       </div>
-      <div class="grp">
-        <div class="gt">فريق العمل</div>
-        <button data-tab="tasks" id="tasksTabBtn"><span class="ic">✅</span>المهام</button>
+      <div class="grp acc" data-g="team">
+        <div class="gt" role="button" tabindex="0">فريق العمل</div>
         <button data-tab="distribute" id="distributeTabBtn" class="hidden"><span class="ic">🧭</span>توزيع العملاء</button>
         <button data-tab="team" id="teamTabBtn" class="hidden"><span class="ic">📈</span>أداء الفريق</button>
       </div>
-      <div class="grp">
-        <div class="gt">التنفيذ</div>
+      <div class="grp acc" data-g="exec">
+        <div class="gt" role="button" tabindex="0">التنفيذ والخدمة</div>
         <button data-tab="projects"><span class="ic">🏗️</span>المشاريع</button>
         <button data-tab="sites"><span class="ic">🌾</span>المزارع</button>
         <button data-tab="maintenance"><span class="ic">🛠️</span>الصيانة</button>
         <button data-tab="warranty"><span class="ic">🛡️</span>الضمانات</button>
       </div>
-      <div class="grp">
-        <div class="gt">المشتريات</div>
+      <div class="grp acc" data-g="fin">
+        <div class="gt" role="button" tabindex="0">المشتريات والمالية</div>
         <button data-tab="purchases" id="purchasesTabBtn" class="hidden"><span class="ic">🛒</span>الموردون والمشتريات</button>
-      </div>
-      <div class="grp">
-        <div class="gt">المالية</div>
         <button data-tab="finance" id="financeTabBtn" class="hidden"><span class="ic">💰</span>الخزنة والحسابات</button>
       </div>
-      <div class="grp">
-        <div class="gt">الإدارة</div>
+      <div class="grp acc" data-g="admin">
+        <div class="gt" role="button" tabindex="0">الإدارة</div>
         <button data-tab="segments" id="segmentsTabBtn" class="hidden"><span class="ic">📊</span>الشرائح</button>
         <button data-tab="audit" id="auditTabBtn" class="hidden"><span class="ic">🕘</span>سجل التغييرات</button>
         <button data-tab="roles" id="rolesTabBtn" class="hidden"><span class="ic">🔐</span>الأدوار والموظفين</button>
         <button data-tab="settings" id="settingsTabBtn" class="hidden"><span class="ic">⚙️</span>الإعدادات</button>
       </div>
-      <div class="grp siteGrp" id="siteGrp"></div>
+      <div class="grp acc siteGrp" data-g="site" id="siteGrp"></div>
     </nav>
   </aside>
   <div class="sideBackdrop" id="sideBackdrop"></div>
@@ -1058,16 +1075,36 @@ async function enterApp(){
   window.closeSidebar=function(){ sb.classList.remove('open'); bd.classList.remove('show'); mb.setAttribute('aria-expanded','false'); };
   // بنبني روابط الموقع من نفس عناصر الهيدر المشترك (مصدر واحد: الصلاحيات وأرقام التواصل بتتحدّث لوحدها)
   function buildSiteLinks(){
-    const g=document.getElementById('siteGrp'), h=document.querySelector('#app > header.hl-header'); if(!g||!h) return;
+    const g=document.getElementById('siteGrp'), u=document.getElementById('sbUser'), h=document.querySelector('#app > header.hl-header'); if(!g||!h) return;
     const rows=[], KEYI={products:'📦', portfolio:'🖼️', admin:'⚙️'};
     const add=(href,ic,label,ext)=>rows.push('<a class="siteLnk" href="'+escapeHtml(href)+'"'+(ext?' target="_blank" rel="noopener"':'')+'><span class="ic">'+escapeHtml(ic)+'</span>'+escapeHtml(label)+'</a>');
     const brand=h.querySelector('a.brand'); if(brand) add(brand.href,'🏠','الصفحة الرئيسية');
     h.querySelectorAll('.hl-dd-calcs .hl-mi').forEach(a=>{ const ic=a.querySelector('.hl-ic'), lb=a.querySelector('.hl-ml'); add(a.href, ic?ic.textContent:'•', lb?lb.textContent:a.textContent.trim()); });
     h.querySelectorAll('.hl-main > a.hl-link').forEach(a=>{ if(a.hidden) return; add(a.href, KEYI[a.getAttribute('data-key')]||'•', a.textContent.trim()); });
+    // حسابي: باقي عناصر قايمة المستخدم (PD / بوابة الموظف...) من غير الصفحة الحالية
+    const here=location.pathname.split('/').pop()+location.search;
+    h.querySelectorAll('[data-hl-um-items] a').forEach(a=>{ try{ const t=new URL(a.href); if((t.pathname.split('/').pop()+t.search)===here) return; }catch(e){} const ic=a.querySelector('.hl-ic'), lb=a.querySelector('.hl-ml'); add(a.href, ic?ic.textContent:'•', lb?lb.textContent:a.textContent.trim()); });
     h.querySelectorAll('.hl-mob-only a').forEach(a=>{ const t=a.textContent.trim(), ic=t.split(' ')[0]; add(a.href, ic, t.slice(ic.length).trim()||t, /wa\.me/.test(a.href)); });
-    g.innerHTML='<div class="gt">روابط الموقع</div>'+rows.join('');
+    g.innerHTML='<div class="gt" role="button" tabindex="0">🌐 روابط الموقع</div>'+rows.join('');
+    if(u){
+      const btn=h.querySelector('.hl-um-btn');
+      const nm=((btn&&btn.textContent)||'').replace(/^[^\u0600-\u06FFA-Za-z0-9]+/,'').trim()||'حسابي';
+      u.innerHTML='<div class="who"><span class="av">👤</span><span class="nm">'+escapeHtml(nm)+'</span></div><button class="out" type="button">خروج</button>';
+      u.querySelector('.out').onclick=()=>{ const lo=h.querySelector('[data-hl-logout]'); if(lo) lo.click(); };
+    }
+    if(window.syncSideOpen) syncSideOpen();
   }
-  buildSiteLinks();
+  // الأقسام القابلة للطي (موبايل): بنفتكر اللي فتحه المستخدم، والقسم اللي فيه الصفحة الحالية بيتفتح أوتوماتيك
+  const OPEN_KEY='crm_side_open_v1', mqAcc=window.matchMedia('(max-width:900px)');
+  let openSet; try{ openSet=new Set(JSON.parse(localStorage.getItem(OPEN_KEY)||'[]')); }catch(e){ openSet=new Set(); }
+  const saveOpen=()=>{ try{ localStorage.setItem(OPEN_KEY, JSON.stringify([...openSet])); }catch(e){} };
+  window.syncSideOpen=function(){ document.querySelectorAll('#tabsNav .grp.acc').forEach(g=>{ const on=openSet.has(g.dataset.g); g.classList.toggle('open',on); const gt=g.querySelector(':scope>.gt'); if(gt) gt.setAttribute('aria-expanded',String(on)); }); };
+  window.sideEnsureActive=function(){ const act=document.querySelector('#tabsNav button.active'), ag=act&&act.closest('.grp.acc'); if(ag){ openSet.add(ag.dataset.g); saveOpen(); } syncSideOpen(); };
+  const navEl=document.getElementById('tabsNav');
+  const toggleGrp=(gt)=>{ if(!mqAcc.matches) return; const k=gt.parentNode.dataset.g; if(openSet.has(k)) openSet.delete(k); else openSet.add(k); saveOpen(); syncSideOpen(); };
+  navEl.addEventListener('click',e=>{ const gt=e.target.closest('.grp.acc > .gt'); if(gt) toggleGrp(gt); });
+  navEl.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches('.grp.acc > .gt')){ e.preventDefault(); toggleGrp(e.target); } });
+  buildSiteLinks(); sideEnsureActive();
   mb.addEventListener('click',()=>{ const o=!sb.classList.contains('open'); if(o) buildSiteLinks(); sb.classList.toggle('open',o); bd.classList.toggle('show',o); mb.setAttribute('aria-expanded',String(o)); });
   bd.addEventListener('click',closeSidebar);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSidebar(); });
@@ -1081,6 +1118,7 @@ document.getElementById('tabsNav').addEventListener('click', (e)=>{
   if(!btn) return;
   document.querySelectorAll('#tabsNav button').forEach(x=>x.classList.remove('active'));
   btn.classList.add('active');
+  if(window.sideEnsureActive) sideEnsureActive();
   if(typeof closeSidebar==='function') closeSidebar();
   window.scrollTo({top:0});
   const tab = btn.dataset.tab;
