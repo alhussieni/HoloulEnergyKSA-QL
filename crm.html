@@ -60,6 +60,10 @@ nav.side .grp.siteGrp{display:none;border-top:1px solid var(--line);padding-top:
 @media(max-width:860px){
   nav.side .grp.siteGrp{display:flex !important;}
   #app>header.hl-header .hl-burger,#app>header.hl-header .hl-main{display:none !important;}
+  /* بعد اختفاء «الأقسام»: صف 1 = ☰ + اسم الشركة + زرار المستخدم، وصف 2 = البحث بعرض كامل (بدل ما يتزاحموا جنب بعض) */
+  #app>header.hl-header .hl-actions{display:contents;}
+  #app>header.hl-header .hl-slot-actions{order:5;flex:1 1 100%;}
+  #app>header.hl-header .hl-um-btn{max-width:110px;}
 }
 .btn.menuBtn{display:none;padding:7px 12px;font-size:16px;line-height:1;}
 .sideBackdrop{display:none;}
