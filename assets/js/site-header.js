@@ -181,19 +181,33 @@
       if (dd !== except) { dd.classList.remove('open'); var b = dd.querySelector(':scope > button'); if (b) b.setAttribute('aria-expanded', 'false'); }
     });
   }
+  // بيمنع أي قايمة منسدلة من الخروج بره حدود الشاشة (مشكلة قايمة المستخدم في صفحة CRM على الموبايل)
+  function clampMenu(dd) {
+    var m = dd.querySelector(':scope > .hl-menu'); if (!m) return;
+    m.style.transform = '';
+    if (w.getComputedStyle(m).position !== 'absolute') return;
+    var r = m.getBoundingClientRect(), vw = d.documentElement.clientWidth, pad = 8, dx = 0;
+    if (r.right > vw - pad) dx = (vw - pad) - r.right;
+    if (r.left + dx < pad) dx = pad - r.left;
+    if (dx) m.style.transform = 'translateX(' + Math.round(dx) + 'px)';
+  }
   function wire(h) {
     [].slice.call(h.querySelectorAll('.hl-dd > button')).forEach(function (btn) {
       btn.addEventListener('click', function (e) {
         e.stopPropagation();
         var dd = btn.parentNode, open = !dd.classList.contains('open');
+        // موبايل: قايمة المستخدم وقايمة «الأقسام» مش بتتفتحوا مع بعض (كانت بتغطي على بعض)
+        if (open && dd.classList.contains('hl-um') && h.classList.contains('hl-open')) setOpen(h, false);
         closeAll(dd);
         dd.classList.toggle('open', open);
         btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) clampMenu(dd);
       });
     });
     var burger = h.querySelector('.hl-burger');
     if (burger) burger.addEventListener('click', function (e) {
       e.stopPropagation();
+      if (!h.classList.contains('hl-open')) closeAll();   // فتح «الأقسام» يقفل قايمة المستخدم
       setOpen(h, !h.classList.contains('hl-open'));
     });
     // أي ضغطة على لينك جوه القايمة بتقفلها (مهم لما اللينك بيغيّر الـ hash في نفس الصفحة)
@@ -264,7 +278,10 @@
       if (h.classList.contains('hl-open')) { h.__hlPushed = false; setOpen(h, false, true); }  // المستخدم داس Back
     });
   });
-  w.addEventListener('resize', function () { if (w.innerWidth > 860) closeMobileMenus(); });
+  w.addEventListener('resize', function () {
+    if (w.innerWidth > 860) closeMobileMenus();
+    [].slice.call(d.querySelectorAll('.hl-dd.open')).forEach(clampMenu);
+  });
   w.addEventListener('pageshow', function (e) {
     if (e.persisted && !d.querySelector('header.hl-header.hl-open')) d.documentElement.classList.remove('hl-lock');
   });

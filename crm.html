@@ -52,6 +52,15 @@ nav.side button{display:flex;align-items:center;gap:10px;width:100%;text-align:s
 nav.side button .ic{width:22px;text-align:center;font-size:16px;flex:none;}
 nav.side button.active{background:var(--sun);color:var(--night);}
 nav.side button:not(.active):hover{background:var(--sand);}
+/* روابط الموقع جوه القايمة الجانبية (موبايل فقط) — بديل زرار «الأقسام» المنفصل */
+nav.side a.siteLnk{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:600;font-size:13.5px;line-height:1.35;}
+nav.side a.siteLnk:hover{background:var(--sand);}
+nav.side a.siteLnk .ic{width:22px;text-align:center;font-size:16px;flex:none;}
+nav.side .grp.siteGrp{display:none;border-top:1px solid var(--line);padding-top:10px;margin-top:18px;}
+@media(max-width:860px){
+  nav.side .grp.siteGrp{display:flex !important;}
+  #app>header.hl-header .hl-burger,#app>header.hl-header .hl-main{display:none !important;}
+}
 .btn.menuBtn{display:none;padding:7px 12px;font-size:16px;line-height:1;}
 .sideBackdrop{display:none;}
 @media(max-width:900px){
@@ -572,6 +581,7 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f
         <button data-tab="roles" id="rolesTabBtn" class="hidden"><span class="ic">🔐</span>الأدوار والموظفين</button>
         <button data-tab="settings" id="settingsTabBtn" class="hidden"><span class="ic">⚙️</span>الإعدادات</button>
       </div>
+      <div class="grp siteGrp" id="siteGrp"></div>
     </nav>
   </aside>
   <div class="sideBackdrop" id="sideBackdrop"></div>
@@ -1042,7 +1052,19 @@ async function enterApp(){
   const sb=document.getElementById('sidebar'), bd=document.getElementById('sideBackdrop'), mb=document.getElementById('menuBtn'), hd=document.querySelector('header.top');
   const setH=()=>document.documentElement.style.setProperty('--hdrH', hd.offsetHeight+'px');
   window.closeSidebar=function(){ sb.classList.remove('open'); bd.classList.remove('show'); mb.setAttribute('aria-expanded','false'); };
-  mb.addEventListener('click',()=>{ const o=!sb.classList.contains('open'); sb.classList.toggle('open',o); bd.classList.toggle('show',o); mb.setAttribute('aria-expanded',String(o)); });
+  // بنبني روابط الموقع من نفس عناصر الهيدر المشترك (مصدر واحد: الصلاحيات وأرقام التواصل بتتحدّث لوحدها)
+  function buildSiteLinks(){
+    const g=document.getElementById('siteGrp'), h=document.querySelector('#app > header.hl-header'); if(!g||!h) return;
+    const rows=[], KEYI={products:'📦', portfolio:'🖼️', admin:'⚙️'};
+    const add=(href,ic,label,ext)=>rows.push('<a class="siteLnk" href="'+escapeHtml(href)+'"'+(ext?' target="_blank" rel="noopener"':'')+'><span class="ic">'+escapeHtml(ic)+'</span>'+escapeHtml(label)+'</a>');
+    const brand=h.querySelector('a.brand'); if(brand) add(brand.href,'🏠','الصفحة الرئيسية');
+    h.querySelectorAll('.hl-dd-calcs .hl-mi').forEach(a=>{ const ic=a.querySelector('.hl-ic'), lb=a.querySelector('.hl-ml'); add(a.href, ic?ic.textContent:'•', lb?lb.textContent:a.textContent.trim()); });
+    h.querySelectorAll('.hl-main > a.hl-link').forEach(a=>{ if(a.hidden) return; add(a.href, KEYI[a.getAttribute('data-key')]||'•', a.textContent.trim()); });
+    h.querySelectorAll('.hl-mob-only a').forEach(a=>{ const t=a.textContent.trim(), ic=t.split(' ')[0]; add(a.href, ic, t.slice(ic.length).trim()||t, /wa\.me/.test(a.href)); });
+    g.innerHTML='<div class="gt">روابط الموقع</div>'+rows.join('');
+  }
+  buildSiteLinks();
+  mb.addEventListener('click',()=>{ const o=!sb.classList.contains('open'); if(o) buildSiteLinks(); sb.classList.toggle('open',o); bd.classList.toggle('show',o); mb.setAttribute('aria-expanded',String(o)); });
   bd.addEventListener('click',closeSidebar);
   document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSidebar(); });
   if(window.ResizeObserver) new ResizeObserver(setH).observe(hd);
