@@ -472,6 +472,30 @@ body.printing-cert #certPrintArea{display:block!important;}
 .tkTag.warn{background:#fff6dd;border-color:#f1d68a;color:#8a6200;}
 .tkTag.good{background:var(--good-tint,#DFF3EA);border-color:transparent;color:var(--good,#0FA98D);}
 .tkTag.mute{background:#f3f5f4;color:var(--muted);}
+.tkViewTg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#fff;}
+.tkViewTg button{border:0;background:transparent;padding:8px 18px;font:inherit;font-weight:700;cursor:pointer;color:var(--muted);}
+.tkViewTg button.on{background:var(--night);color:#fff;}
+.tkProg{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:14px;}
+.tkProg .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px;font-weight:800;color:var(--night);}
+.tkProg .row small{font-weight:600;color:var(--muted);}
+.tkBar{height:10px;background:var(--sand);border-radius:999px;overflow:hidden;}
+.tkBar>i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),var(--sun));border-radius:999px;transition:width .3s;}
+.tkQuick{display:flex;gap:8px;margin-bottom:14px;}
+.tkQuick input{flex:1;}
+.tkSecH{margin:16px 0 8px;font-size:15px;font-weight:800;color:var(--night);display:flex;align-items:center;gap:8px;}
+.tkSecH .n{background:var(--sand);border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:12px;}
+.tkSecH.bad{color:var(--bad);}
+.tkCard{background:#fff;border:1px solid var(--line);border-inline-start:5px solid var(--teal);border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;box-shadow:var(--shadow-soft);}
+.tkCard.over{border-inline-start-color:var(--bad);background:#fff9f8;}
+.tkCard.doing{border-inline-start-color:var(--sun);background:#fffdf3;}
+.tkCard.next{outline:2px solid var(--teal);outline-offset:1px;}
+.tkCard .main{display:flex;gap:12px;align-items:flex-start;flex:1 1 280px;min-width:0;}
+.tkCard .ic{flex:none;width:42px;height:42px;border-radius:12px;background:var(--teal-tint,#E7F8F4);display:flex;align-items:center;justify-content:center;font-size:21px;}
+.tkCard .ttl{font-size:16px;font-weight:800;color:var(--night);line-height:1.4;overflow-wrap:anywhere;}
+.tkCard .meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:5px;font-size:12.5px;color:var(--muted);}
+.tkCard .acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.tkCard .acts .btn{padding:9px 14px;}
+@media(max-width:560px){.tkCard .acts{width:100%;}.tkCard .acts .btn{flex:1 1 auto;text-align:center;}}
 table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f4;}
 .tkRepRow{display:flex;gap:8px;align-items:center;margin:4px 0;font-weight:500;}
 </style>
@@ -1095,6 +1119,79 @@ function tkTag(txt, cls){ return '<span class="tkTag '+(cls||'')+'">'+escapeHtml
 function tkPrioTag(p){ return tkTag(TK_PRIO[p]||p, p==='urgent'?'bad':(p==='high'?'warn':'mute')); }
 function tkStatusTag(s){ return tkTag(TK_STATUS[s]||s, s==='done'?'good':(s==='in_progress'?'warn':(s==='cancelled'?'mute':''))); }
 
+/* ---------- عرض «مهام اليوم» (التركيز على التنفيذ) ---------- */
+const TK_ICON = {call:'📞', visit:'🚗', survey:'📐', quote:'🧾', follow_up:'🔔', delivery:'📦', maintenance:'🛠️', general:'📌', other:'📌'};
+const tkSameDay = (v) => { if(!v) return false; const a = new Date(v), b = new Date(); return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); };
+const tkWaLink = (ph) => { let d = String(ph||'').replace(/\D/g,''); if(d.startsWith('00')) d = d.slice(2); if(d.startsWith('0')) d = '966' + d.slice(1); else if(d.length===9 && d.startsWith('5')) d = '966' + d; return d ? 'https://wa.me/' + d : ''; };
+const tkTimeOnly = (v) => { try{ return new Date(v).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
+function tkViewToggle(view){
+  return '<div class="tkViewTg"><button type="button" data-tk-view="focus" class="'+(view==='focus'?'on':'')+'">🎯 مهام اليوم</button><button type="button" data-tk-view="all" class="'+(view==='all'?'on':'')+'">📋 كل المهام</button></div>';
+}
+function tkBindView(box, reload){
+  box.querySelectorAll('[data-tk-view]').forEach(b => b.onclick = () => { box.dataset.view = b.dataset.tkView; reload(); });
+}
+function tkFocusCard(t, o, cls){
+  const c = t.customers, phone = c && c.phone;
+  const cust = c ? (o.noLinks ? escapeHtml(c.name||c.phone||('#'+c.id)) : '<a href="#" data-tk-cust="'+c.id+'">👤 '+escapeHtml(c.name||c.phone||('#'+c.id))+'</a>') : '';
+  const due = t.due_at ? '<span class="tkTag '+((t.overdue)?'bad':'')+'">⏰ '+(tkSameDay(t.due_at) ? 'النهاردة '+escapeHtml(tkTimeOnly(t.due_at)) : escapeHtml(tkFmtDt(t.due_at)))+(t.overdue?' · متأخرة':'')+'</span>' : '<span class="tkTag mute">بدون موعد</span>';
+  const prio = (t.priority==='urgent'||t.priority==='high') ? tkPrioTag(t.priority) : '';
+  const doing = t.status==='in_progress' ? tkTag('جارية الآن','warn') : '';
+  const b = (act, label, k) => '<button class="btn '+(k||'ghost')+' small" type="button" data-tk-act="'+act+'" data-id="'+t.id+'">'+label+'</button>';
+  const wa = (!o.noLinks && phone) ? tkWaLink(phone) : '';
+  const acts = [];
+  if(!o.noLinks && phone) acts.push('<a class="btn ghost small" href="tel:'+escapeHtml(String(phone).replace(/[^\d+]/g,''))+'">📞 اتصل</a>');
+  if(wa) acts.push('<a class="btn ghost small" href="'+wa+'" target="_blank" rel="noopener">💬 واتساب</a>');
+  if(t.status==='open') acts.push(b('start','▶ ابدأ'));
+  acts.push(b('done','✔ تمت','teal'));
+  if(o.team){ acts.push(b('edit','✏️')); if(tkCan('tasks.assign')) acts.push(b('reassign','🔁')); }
+  acts.push(b('cancel','✖'));
+  const who = o.team ? '<span>🧑‍💼 '+tkUserName(t)+'</span>' : '';
+  return '<div class="tkCard '+(cls||'')+'"><div class="main"><div class="ic">'+(TK_ICON[t.task_type]||'📌')+'</div><div style="min-width:0">'
+    + '<div class="ttl">'+escapeHtml(t.title)+'</div>'
+    + '<div class="meta">'+due+doing+prio+'<span>'+escapeHtml(TK_TYPES[t.task_type]||'')+'</span>'+cust+who+'</div>'
+    + (t.description ? '<div class="emptyNote" style="margin-top:4px">'+escapeHtml(t.description).slice(0,160)+'</div>' : '')
+    + '</div></div><div class="acts">'+acts.join('')+'</div></div>';
+}
+function tkFocusHtml(active, done, o){
+  o = o || {};
+  const startToday = new Date(); startToday.setHours(0,0,0,0);
+  const endToday = new Date(); endToday.setHours(23,59,59,999);
+  const doneToday = (done||[]).filter(t => tkSameDay(t.completed_at)).length;
+  const byDue = (a,b) => (a.due_at ? new Date(a.due_at).getTime() : 9e15) - (b.due_at ? new Date(b.due_at).getTime() : 9e15);
+  const overdue = [], today = [], later = [];
+  (active||[]).forEach(t => {
+    const due = t.due_at ? new Date(t.due_at) : null;
+    if(due && due < startToday) overdue.push(t);
+    else if(t.status==='in_progress' || (due && due <= endToday)) today.push(t);
+    else later.push(t);
+  });
+  overdue.sort(byDue); later.sort(byDue);
+  today.sort((a,b) => ((b.status==='in_progress')-(a.status==='in_progress')) || byDue(a,b));
+  const remaining = overdue.length + today.length, total = remaining + doneToday;
+  const pct = total ? Math.round(doneToday*100/total) : 0;
+  let nextMarked = false;
+  const cards = (arr, base) => arr.map(t => { let cls = base + (t.status==='in_progress'?' doing':''); if(!nextMarked){ cls += ' next'; nextMarked = true; } return tkFocusCard(t, o, cls); }).join('');
+  let h = '';
+  if(o.quick) h += '<div class="tkQuick"><input type="text" id="tkQuick" maxlength="200" placeholder="➕ اكتب مهمة سريعة لليوم واضغط Enter"><button class="btn" id="tkQuickGo" type="button">إضافة</button></div>';
+  h += '<div class="tkProg"><div class="row"><span>🎯 مهام اليوم — تمت '+doneToday+' من '+total+'</span><small>'+(total && !remaining ? 'خلّصت كل مهام النهاردة 🎉' : 'فاضل '+remaining)+'</small></div><div class="tkBar"><i style="width:'+pct+'%"></i></div></div>';
+  if(overdue.length) h += '<div class="tkSecH bad">🔴 متأخرة من أيام سابقة <span class="n">'+overdue.length+'</span></div>' + cards(overdue,'over');
+  h += '<div class="tkSecH">📍 النهاردة <span class="n">'+today.length+'</span></div>';
+  h += today.length ? cards(today,'') : '<div class="card"><div class="emptyNote">'+(remaining ? 'مفيش مهام مجدولة النهاردة — ابدأ بالمتأخرة اللي فوق.' : (total ? 'كل مهام النهاردة اتنفذت 👌' : 'مفيش مهام النهاردة 👌 ضيف مهمة سريعة أو شوف القادمة.'))+'</div></div>';
+  if(later.length) h += '<details class="tkLater" style="margin-top:14px"'+(!remaining ? ' open' : '')+'><summary class="tkSecH" style="cursor:pointer">📅 قادمة وبدون موعد <span class="n">'+later.length+'</span></summary>' + cards(later,'') + '</details>';
+  return h;
+}
+function tkQuickBind(box, reload){
+  const inp = box.querySelector('#tkQuick'); if(!inp) return;
+  const go = async () => {
+    const title = inp.value.trim(); if(!title) return;
+    const due = new Date(); due.setHours(23,59,0,0);
+    try{ await crmApi('tasks-create',{title, taskType:'general', priority:'normal', dueAt: due.toISOString()}); toast('اتضافت لمهام النهاردة ✔'); reload(); }
+    catch(e){ toast(e.message); }
+  };
+  inp.addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); go(); } });
+  const gb = box.querySelector('#tkQuickGo'); if(gb) gb.onclick = go;
+}
+
 /* ---------- جدول المهام ---------- */
 function tkTasksTable(tasks, o){
   o = o || {};
@@ -1202,19 +1299,21 @@ async function tkTaskForm(o, reload){
 async function tkRenderMine(box){
   box.innerHTML = '<div class="loadingNote">بيحمّل...</div>';
   const st = box.dataset.st || 'active';
+  const view = box.dataset.view || 'focus';
   const reload = () => tkRenderMine(box);
   try{
-    const [d, s] = await Promise.all([crmApi('tasks-list-mine',{status:st}), crmApi('tasks-stats')]);
+    const [d, s, dn] = await Promise.all([crmApi('tasks-list-mine',{status: view==='focus' ? 'active' : st}), crmApi('tasks-stats'), view==='focus' ? crmApi('tasks-list-mine',{status:'done'}).catch(()=>({tasks:[]})) : Promise.resolve({tasks:[]})]);
     const t = s.total || {};
     box.innerHTML = '<div class="kpiGrid"><div class="stat"><div class="v">'+(t.open||0)+'</div><div class="l">جديدة</div></div><div class="stat sun"><div class="v">'+(t.in_progress||0)+'</div><div class="l">جارية</div></div><div class="stat bad"><div class="v">'+(t.overdue||0)+'</div><div class="l">متأخرة</div></div><div class="stat supC"><div class="v">'+(t.done_7d||0)+'</div><div class="l">أنجزتها آخر ٧ أيام</div></div></div>'
-      + '<div class="filterBar"><select id="tkSt"><option value="active">النشطة</option><option value="done">المنتهية</option><option value="cancelled">الملغاة</option><option value="all">الكل</option></select><span style="flex:1"></span><button class="btn" id="tkNew" type="button">➕ مهمة جديدة</button></div>'
+      + '<div class="filterBar">'+tkViewToggle(view)+'<select id="tkSt"'+(view==='focus'?' style="display:none"':'')+'><option value="active">النشطة</option><option value="done">المنتهية</option><option value="cancelled">الملغاة</option><option value="all">الكل</option></select><span style="flex:1"></span><button class="btn" id="tkNew" type="button">➕ مهمة جديدة</button></div>'
       + '<div id="tkList"></div>';
     box.querySelector('#tkSt').value = st;
     box.querySelector('#tkSt').onchange = (e) => { box.dataset.st = e.target.value; reload(); };
     box.querySelector('#tkNew').onclick = () => tkTaskForm({}, reload);
     const L = box.querySelector('#tkList');
-    L.innerHTML = tkTasksTable(d.tasks||[], {empty: st==='active' ? 'مفيش مهام نشطة عليك دلوقتي 👌' : 'مفيش مهام.', noLinks: SESSION.role==='staff'});
+    L.innerHTML = view==='focus' ? tkFocusHtml(d.tasks||[], (dn&&dn.tasks)||[], {noLinks: SESSION.role==='staff', quick:true}) : tkTasksTable(d.tasks||[], {empty: st==='active' ? 'مفيش مهام نشطة عليك دلوقتي 👌' : 'مفيش مهام.', noLinks: SESSION.role==='staff'});
     tkBindTable(L, d.tasks||[], reload);
+    tkBindView(box, reload); if(view==='focus') tkQuickBind(box, reload);
   }catch(e){ box.innerHTML = '<div class="card"><div class="emptyNote">'+escapeHtml(e.message)+'</div></div>'; }
 }
 
@@ -1225,15 +1324,16 @@ async function tkRenderTeam(box){
   TK.presetAssignee = '';
   box._f = f;
   const reload = () => tkRenderTeam(box);
+  const view = box.dataset.view || 'focus';
   try{
     await tkLoadUsers();
-    const q = {status:f.status}; if(f.assignee) q.assignee = f.assignee; if(f.priority) q.priority = f.priority; if(f.overdue) q.overdue = true;
-    const [d, s] = await Promise.all([crmApi('tasks-list-all', q), crmApi('tasks-stats')]);
+    const q = {status: view==='focus' ? 'active' : f.status}; if(f.assignee) q.assignee = f.assignee; if(f.priority) q.priority = f.priority; if(f.overdue) q.overdue = true;
+    const [d, s, dn] = await Promise.all([crmApi('tasks-list-all', q), crmApi('tasks-stats'), view==='focus' ? crmApi('tasks-list-all', Object.assign({}, q, {status:'done', overdue:undefined})).catch(()=>({tasks:[]})) : Promise.resolve({tasks:[]})]);
     const t = s.total || {};
     const uopts = '<option value="">كل الموظفين</option>' + TK.users.map(u => '<option value="'+escapeHtml(u.username)+'" '+(u.username===f.assignee?'selected':'')+'>'+escapeHtml(u.display_name)+'</option>').join('');
     box.innerHTML = '<div class="kpiGrid"><div class="stat"><div class="v">'+(t.open||0)+'</div><div class="l">جديدة</div></div><div class="stat sun"><div class="v">'+(t.in_progress||0)+'</div><div class="l">جارية</div></div><div class="stat bad clickable" id="tkKOver"><div class="v">'+(t.overdue||0)+'</div><div class="l">متأخرة (اضغط للتصفية)</div></div><div class="stat supC"><div class="v">'+(t.done_7d||0)+'</div><div class="l">اتنجزت آخر ٧ أيام</div></div></div>'
-      + '<div class="filterBar"><select id="tkFWho">'+uopts+'</select>'
-      + '<select id="tkFSt"><option value="active">النشطة</option><option value="done">المنتهية</option><option value="cancelled">الملغاة</option><option value="all">الكل</option></select>'
+      + '<div class="filterBar">'+tkViewToggle(view)+'<select id="tkFWho">'+uopts+'</select>'
+      + '<select id="tkFSt"'+(view==='focus'?' style="display:none"':'')+'><option value="active">النشطة</option><option value="done">المنتهية</option><option value="cancelled">الملغاة</option><option value="all">الكل</option></select>'
       + '<select id="tkFPr"><option value="">كل الأولويات</option>'+Object.keys(TK_PRIO).map(k=>'<option value="'+k+'">'+TK_PRIO[k]+'</option>').join('')+'</select>'
       + '<label style="display:flex;gap:6px;align-items:center;font-weight:600;"><input type="checkbox" id="tkFOv" style="width:auto;"> المتأخرة فقط</label><span style="flex:1"></span>'
       + (tkCan('tasks.assign') ? '<button class="btn" id="tkNew" type="button">➕ تكليف مهمة</button>' : '') + '</div><div id="tkList"></div>';
@@ -1243,8 +1343,9 @@ async function tkRenderTeam(box){
     box.querySelector('#tkKOver').onclick = () => { box._f = {status:'active', assignee:f.assignee, priority:'', overdue:true}; reload(); };
     const nb = box.querySelector('#tkNew'); if(nb) nb.onclick = () => tkTaskForm({assignee: f.assignee ? (TK.users.find(u=>u.username===f.assignee)||{}).kind+'|'+f.assignee : ''}, reload);
     const L = box.querySelector('#tkList');
-    L.innerHTML = tkTasksTable(d.tasks||[], {team:true, empty:'مفيش مهام بالفلاتر دي.', noLinks: SESSION.role==='staff'});
+    L.innerHTML = view==='focus' ? tkFocusHtml(d.tasks||[], (dn&&dn.tasks)||[], {team:true, noLinks: SESSION.role==='staff'}) : tkTasksTable(d.tasks||[], {team:true, empty:'مفيش مهام بالفلاتر دي.', noLinks: SESSION.role==='staff'});
     tkBindTable(L, d.tasks||[], reload);
+    tkBindView(box, reload);
   }catch(e){ box.innerHTML = '<div class="card"><div class="emptyNote">'+escapeHtml(e.message)+'</div></div>'; }
 }
 
