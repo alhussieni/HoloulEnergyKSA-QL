@@ -130,6 +130,8 @@
 
     h.innerHTML =
       '<div class="brandrow">' +
+      // زرار القائمة: دايمًا أول عنصر في الهيدر (أقصى اليمين) في كل الصفحات — نفس مكان ☰ بتاع الـ CRM
+      '<button type="button" class="hl-btn ghost hl-burger no-print" aria-expanded="false" aria-label="القائمة" aria-haspopup="true"><span class="hl-bars" aria-hidden="true"></span></button>' +
       '<span class="hl-start" data-hl-start></span>' +
       '<a class="brand" href="' + esc(abs(NAV.home)) + '" title="الرئيسية">' +
       '<div class="mark"><img src="' + esc(BASE + 'assets/logo.png') + '" alt="Holoul Energy" width="44" height="44" ' +
@@ -168,7 +170,6 @@
       '<button type="button" class="hl-mi hl-mi-out"' + (logoutId ? ' id="' + esc(logoutId) + '"' : '') +
       (userHidden || !logoutId ? ' style="display:none"' : '') + ' data-hl-logout><span class="hl-ic" aria-hidden="true">🚪</span><span class="hl-mt"><span class="hl-ml">خروج</span></span></button>' +
       '</div></div>' +
-      '<button type="button" class="hl-btn hl-burger no-print" aria-expanded="false" aria-label="القائمة"><span class="hl-bars" aria-hidden="true"></span>القائمة</button>' +
       '</div></div>';
 
     var start = h.querySelector('[data-hl-start]'), act = h.querySelector('[data-hl-slot-actions]');

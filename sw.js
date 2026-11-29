@@ -1,5 +1,5 @@
 /* HoloulEnergy — Service Worker (مسودة). يخزّن هيكل التطبيق فقط؛ لا يلمس أي طلب لـ Supabase/APIs. */
-const V = 'holoul-shell-v2'; // غيّر الرقم مع كل نشر مهم عشان الكاش القديم يتمسح
+const V = 'holoul-shell-v3'; // غيّر الرقم مع كل نشر مهم عشان الكاش القديم يتمسح
 const PRECACHE = [
   'home.html', 'login.html', 'crm.html', 'manifest.webmanifest',
   'assets/js/holoul-auth.js', 'assets/js/holoul-offline.js', 'assets/js/caller-lookup-ui.js', 'assets/js/site-header.js',

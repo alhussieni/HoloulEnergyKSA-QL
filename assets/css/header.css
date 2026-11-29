@@ -136,7 +136,7 @@ html.hl-lock, html.hl-lock body{overflow:hidden}
   .hl-header .brand .mark{width:38px; height:38px}
   .hl-header .brand .name{font-size:14px; line-height:1.3; white-space:normal}
   .hl-header .brand .sub{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .hl-burger{display:inline-flex}
+  .hl-burger{display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; min-height:44px; padding:0; font-size:16px; line-height:1; flex:none}
   .hl-header .hl-actions{margin-inline-start:0; gap:6px}
   .hl-header .hl-slot-actions{order:5; flex-basis:100%}
   .hl-header .hl-slot-actions .gSearchWrap{width:100%}
