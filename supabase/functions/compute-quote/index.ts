@@ -200,7 +200,7 @@ function computeQuote(D: any, inp: any) {
     warranty: "12 سنة ضد عيوب الصناعة / 30 سنة ضد التناقص الإنتاجي عن %80",
   });
   push("inverter", "الانفرتر", t.inverter, invList, invCost, {
-    type: `${inv.brand} أو ما يعادلها ${invKW} KW`, qty: "#1#", warranty: "سنة واحدة",
+    type: `${inv.brand} أو ما يعادلها ${invKW} KW`, qty: "#1#", warranty: resolveWarrantyText(inv.category, inv.brand, inv.model, "سنة واحدة"),
   });
   push("ip65", "لوحة الحماية IP65", t.ip65, steelPanelCost * 1.25, steelPanelCost, {
     type: `خاصة بانفرتر ${invKW} KW`, qty: "#1#", warranty: "سنة واحدة",
@@ -466,6 +466,37 @@ function resolveInput(D: any, rawInput: any) {
   const tierIdx = (rawInput.discountTierIdx ?? D.defaultDiscountIdx ?? 1);
   const tier = D.discountTiers[tierIdx] || D.discountTiers[D.defaultDiscountIdx ?? 1];
   return { ...rawInput, panel, discountFactor: tier.factor };
+}
+
+
+// ── warranty resolution (product override > brand rule > hardcoded fallback) ──
+let __WARR: { rules: any[]; products: any[] } = { rules: [], products: [] };
+async function loadWarrantyCtx(sb: any) {
+  try {
+    const [r, p] = await Promise.all([
+      sb.from("warranty_rules").select("catalog_category,brand,warranty_years"),
+      sb.from("products").select("catalog_category,brand,name_ar,warranty_years").not("warranty_years", "is", null),
+    ]);
+    __WARR = { rules: r?.data || [], products: p?.data || [] };
+  } catch (_e) { __WARR = { rules: [], products: [] }; }
+}
+function warrantyYearsText(n: number): string {
+  if (n === 0) return "لا يوجد ضمان";
+  if (n === 1) return "سنة واحدة";
+  if (n === 2) return "سنتان";
+  if (Number.isInteger(n) && n >= 3 && n <= 10) return n + " سنوات";
+  return n + " سنة";
+}
+function resolveWarrantyText(category: string, brand: string, model: string, fallback: string): string {
+  const norm = (s: any) => String(s == null ? "" : s).trim().toLowerCase();
+  const toYears = (v: any) => (v == null || v === "" || !isFinite(Number(v)) || Number(v) < 0) ? null : Number(v);
+  const prod = __WARR.products.find((x: any) => norm(x.name_ar) === norm(model) && norm(x.catalog_category) === norm(category));
+  let y = prod ? toYears(prod.warranty_years) : null;
+  if (y == null) {
+    const rule = __WARR.rules.find((x: any) => norm(x.catalog_category) === norm(category) && norm(x.brand) === norm(brand));
+    y = rule ? toYears(rule.warranty_years) : null;
+  }
+  return y == null ? fallback : warrantyYearsText(y);
 }
 
 function findCatalogCategory(D: any, nameIncludes: string) {
@@ -1175,6 +1206,7 @@ Deno.serve(async (req: Request) => {
     .from("pricing_config").select("data").eq("id", 1).single();
   if (cfgErr || !cfgRow) return json({ error: "pricing config not found" }, 500);
   const D = cfgRow.data;
+  await loadWarrantyCtx(supabase);
 
   // Internal, server-to-server ONLY (never reachable from a browser): lets
   // invoice-api turn a customer's raw calculator quote back into real,
