@@ -64,12 +64,12 @@ function renderIrrigationCalc(){
         <details class="adv">
           <summary>إعدادات متقدمة</summary>
           <label>تعديل عدد الألواح/سلسلة</label>
-          <input type="number" id="in_pps" value="${state.panelsPerStringAdjust}" step="1">
+          <div style="display:flex;gap:8px;align-items:center"><input type="number" id="in_pps" value="${state.panelsPerStringAdjust}" step="1" style="flex:1;min-width:0">${signBtn('in_pps')}</div>
           <label>تعديل عدد السلاسل (Strings)</label>
-          <input type="number" id="in_str" value="${state.stringsAdjust}" step="1">
+          <div style="display:flex;gap:8px;align-items:center"><input type="number" id="in_str" value="${state.stringsAdjust}" step="1" style="flex:1;min-width:0">${signBtn('in_str')}</div>
           <label>هامش زيادة قدرة الانفرتر (KW)</label>
-          <input type="number" id="in_invinc" value="${state.inverterPowerIncrease}" step="1" placeholder="0">
-          <div class="note" style="font-size:11px;margin:2px 0 6px">موجب = تكبير الانفرتر، سالب (مثل ‎-5) = تصغيره. بعد التعديل دوس "تأكيد التعديلات".</div>
+          <div style="display:flex;gap:8px;align-items:center"><input type="number" id="in_invinc" value="${state.inverterPowerIncrease}" step="1" placeholder="0" style="flex:1;min-width:0">${signBtn('in_invinc')}</div>
+          <div class="note" style="font-size:11px;margin:2px 0 6px">موجب = تكبير الانفرتر، سالب (مثل ‎-5) = تصغيره. في الموبايل: اكتب الرقم ثم اضغط +/−. بعد التعديل دوس "تأكيد التعديلات".</div>
           <button class="btn small" id="adv_confirm" type="button" style="margin-top:8px;width:100%">✔ تأكيد التعديلات</button>
 
           ${discountUnlocked ? `
@@ -81,7 +81,8 @@ function renderIrrigationCalc(){
           ${discountUnlocked ? `
           <label>خصم خاص <span style="color:var(--muted);font-weight:400">(مبلغ صريح بالريال، يُخصم من إجمالي الفاتورة قبل الضريبة — استخدم رقمًا سالبًا مثل ‎-1000 لزيادة السعر بدلاً من خصمه)</span></label>
           <div style="display:flex;gap:8px">
-            <input type="number" id="in_specialdiscount" value="${state.specialDiscountAmt}" step="50" style="flex:1">
+            <input type="number" id="in_specialdiscount" value="${state.specialDiscountAmt}" step="50" style="flex:1;min-width:0">
+            ${signBtn('in_specialdiscount')}
             <button class="btn small" id="specialdiscount_confirm" type="button">تأكيد</button>
           </div>` : ''}
         </details>

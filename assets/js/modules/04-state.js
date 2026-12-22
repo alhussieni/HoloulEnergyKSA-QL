@@ -143,6 +143,12 @@ function maybeAskUpsize(){
   o.querySelector('#upsizeOk').onclick = ()=>{ setUpsizeDecision(true); o.remove(); };
   o.querySelector('#upsizeNo').onclick = ()=>{ setUpsizeDecision(false); o.remove(); scheduleRefresh(0); };
 }
+/* كيبورد الأرقام في الموبايل مفيهوش علامة سالب — زرار +/− بيقلب إشارة الرقم المكتوب (من غير تأكيد تلقائي) */
+function signBtn(id){ return `<button class="btn ghost small" type="button" data-flipsign="${id}" aria-label="تغيير الإشارة موجب/سالب" style="flex:0 0 auto;min-width:56px;font-size:16px" dir="ltr">+/−</button>`; }
+document.addEventListener('click', e=>{
+  const b = e.target.closest && e.target.closest('[data-flipsign]'); if(!b) return;
+  const el = document.getElementById(b.dataset.flipsign); if(el && +el.value) el.value = -el.value;
+});
 function inputSig(o){
   const notes = (o === state) ? cleanNotes() : (o && o.itemNotes) || {};
   return JSON.stringify([o.hp, o.panelIdx, o.structureType || 'FIXED', o.toggles || {}, o.specialDiscountAmt || 0, o.discountOverrideIdx == null ? null : o.discountOverrideIdx, notes, o.panelsPerStringAdjust || 0, o.stringsAdjust || 0, o.inverterPowerIncrease || 0, o === state ? upsizeRejected() : o.inverterAutoUpsize === false]);

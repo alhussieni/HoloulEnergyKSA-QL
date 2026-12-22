@@ -1241,7 +1241,8 @@ function renderCartAdjustCard(){
     <h3 style="margin-bottom:6px">خصم خاص / زيادة</h3>
     ${discountUnlocked ? `
       <div style="display:flex;gap:8px">
-        <input type="number" id="cartSpecialAmtInput" value="${cartSpecialAmt}" step="50" style="flex:1">
+        <input type="number" id="cartSpecialAmtInput" value="${cartSpecialAmt}" step="50" style="flex:1;min-width:0">
+        ${signBtn('cartSpecialAmtInput')}
         <button class="btn small" id="cartSpecialAmtBtn" type="button">تأكيد</button>
       </div>
       <div class="notice-row" style="margin-top:6px">${infoIcon(`مبلغ صريح بالريال يُخصم من إجمالي البنود قبل الضريبة — استخدم رقمًا سالبًا مثل ‎-1000 لزيادة السعر بدلًا من خصمه. الخصم لا يتجاوز هامش الأصناف (لا بيع تحت التكلفة).`)}</div>
