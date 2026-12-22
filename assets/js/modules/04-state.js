@@ -2,7 +2,7 @@
    4) STATE
    ======================================================================= */
 const state = {
-  hp: 500,
+  hp: null, // فاضية عند الدخول — مفيش حساب لحد ما المستخدم يدخل القدرة
   panelIdx: 0,
   structureType: 'FIXED',
   panelsPerStringAdjust: 0,

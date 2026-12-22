@@ -186,16 +186,19 @@ function buildEngineInput(){
 async function refreshQuote(){
   engineError = null;
   const input = buildEngineInput();
+  // لسه مفيش قدرة مُدخلة: بنكلّم المحرّك بقيمة مؤقتة بس عشان قائمة الألواح، ومن غير ما نعرض أي سعر
+  const noHp = !state.hp;
+  if(noHp) input.hp = 500;
   // Run the public quote and (if needed) the admin financials call in
   // parallel instead of one-after-the-other — halves the wait when the
   // admin panel is open, since both round-trips happen at the same time.
   const quotePromise = callEngine('quote', { input });
-  const adminPromise = ((adminInfoUnlocked || discountUnlocked) && adminTokenMem)
+  const adminPromise = (!noHp && (adminInfoUnlocked || discountUnlocked) && adminTokenMem)
     ? callEngine('admin-view', { adminToken: adminTokenMem, input }).catch(()=>{ adminInfoUnlocked = false; return null; })
     : Promise.resolve(null);
   try{
     const [data, adminData] = await Promise.all([quotePromise, adminPromise]);
-    cachedQuote = data.quote;
+    cachedQuote = noHp ? null : data.quote;
     cachedFeas = data.feas;
     cachedPanelOptions = data.panelOptions;
     cachedBomItemImages = data.bomItemImages || cachedBomItemImages;
@@ -210,7 +213,7 @@ async function refreshQuote(){
     if(!cachedPanelOptions.some(p=>p.idx===state.panelIdx) && cachedPanelOptions.length){
       state.panelIdx = cachedPanelOptions[0].idx; needsRetry = true;
     }
-    if(needsRetry){
+    if(needsRetry && !noHp){
       const retryData = await callEngine('quote', { input: buildEngineInput() });
       cachedQuote = retryData.quote;
     }

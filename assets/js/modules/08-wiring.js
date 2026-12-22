@@ -7,6 +7,7 @@ const app = document.getElementById('app');
 // respectively. This helper switches the view the same way clicking a
 // nav.tabs button used to, for use by those nested links.
 window.goToView = function(view){
+  if(view === 'feas' && !currentQuote()){ alert('أدخل القدرة المطلوبة أولاً لعرض دراسة الجدوى.'); return; }
   currentView = view;
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
   render();
@@ -519,16 +520,16 @@ function wire(){
     wireOngridCalc();
     return;
   }
-  if(currentView==='calc' && !currentQuote()){
+  if(currentView==='calc' && !currentQuote() && !document.getElementById('in_hp')){
     const retryBtn = document.getElementById('retryLoad');
     if(retryBtn) retryBtn.onclick = ()=>refresh();
     return;
   }
   if(currentView==='calc'){
-    document.getElementById('in_client').oninput = e=>{state.client=e.target.value; document.getElementById('bannerName').textContent=state.client||'—'; debouncedUpdatePrevLeadBox();};
-    document.getElementById('in_phone').oninput = e=>{state.clientPhone=e.target.value; document.getElementById('bannerPhone').textContent=state.clientPhone||'—'; debouncedUpdatePrevLeadBox();};
+    document.getElementById('in_client').oninput = e=>{state.client=e.target.value; const el=document.getElementById('bannerName'); if(el) el.textContent=state.client||'—'; debouncedUpdatePrevLeadBox();};
+    document.getElementById('in_phone').oninput = e=>{state.clientPhone=e.target.value; const el=document.getElementById('bannerPhone'); if(el) el.textContent=state.clientPhone||'—'; debouncedUpdatePrevLeadBox();};
     updatePrevLeadBox();
-    const confirmHp = ()=>{ state.hp = +document.getElementById('in_hp').value || 1; scheduleRefresh(); };
+    const confirmHp = ()=>{ const v = +document.getElementById('in_hp').value; state.hp = v > 0 ? v : null; scheduleRefresh(); };
     document.getElementById('hp_confirm').onclick = confirmHp;
     document.getElementById('in_hp').onkeydown = e=>{ if(e.key==='Enter') confirmHp(); };
     document.getElementById('in_panel').onchange = e=>{state.panelIdx=+e.target.value; scheduleRefresh();};

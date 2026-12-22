@@ -20,7 +20,9 @@ function renderCalc(){
 
 function renderIrrigationCalc(){
   const q = currentQuote();
-  if(!q){
+  // القدرة لسه فاضية (وقائمة الألواح اتحمّلت): نعرض المدخلات بس من غير أي سعر
+  const awaitingHp = !q && !state.hp && !engineError && cachedPanelOptions.length > 0;
+  if(!q && !awaitingHp){
     return `<div class="card" style="max-width:420px;margin:60px auto;text-align:center">
       ${engineError
         ? `<h3 style="color:#B0432C">تعذر الاتصال بالخادم</h3><div class="note">${engineError}</div><button class="btn small" id="retryLoad" style="margin-top:12px">إعادة المحاولة</button>`
@@ -34,9 +36,7 @@ function renderIrrigationCalc(){
     ['earth','تأريض'],['reactor','ريأكتور'],['civilworks','أعمال مدنية'],['elecworks','أعمال الكهرباء'],['supply','نقل وتوريد']
   ];
 
-  return `
-  ${loadingBadge}
-  <div class="grid2">
+  const inputRail = `
     <div class="input-rail no-print">
       <div class="card">
         <h3>بيانات العميل</h3>
@@ -51,7 +51,7 @@ function renderIrrigationCalc(){
         <h3>بيانات المشروع</h3>
         <label>القدرة المطلوبة (حصان HP)</label>
         <div style="display:flex;gap:8px">
-          <input type="number" id="in_hp" value="${state.hp}" min="1" step="1" style="flex:1">
+          <input type="number" id="in_hp" value="${state.hp || ''}" min="1" step="1" placeholder="أدخل القدرة" style="flex:1">
           <button class="btn small" id="hp_confirm" type="button">تأكيد</button>
         </div>
 
@@ -59,7 +59,7 @@ function renderIrrigationCalc(){
         <select id="in_panel">
           ${sortedPanelOptions().map(p=>`<option value="${p.idx}" ${p.idx==state.panelIdx?'selected':''}>${p.brand} ${p.power}W</option>`).join('')}
         </select>
-        ${(typeof cmpIsStaff === 'function' && cmpIsStaff()) ? `<button class="btn ghost small" id="cmp_open" type="button" style="margin-top:6px;width:100%">⚖️ قارن بين الألواح (السعر والبيانات الكهربائية)</button>` : ''}
+        ${(!awaitingHp && typeof cmpIsStaff === 'function' && cmpIsStaff()) ? `<button class="btn ghost small" id="cmp_open" type="button" style="margin-top:6px;width:100%">⚖️ قارن بين الألواح (السعر والبيانات الكهربائية)</button>` : ''}
 
         <details class="adv">
           <summary>إعدادات متقدمة</summary>
@@ -104,7 +104,22 @@ function renderIrrigationCalc(){
           `).join('')}
         </div>
       </div>
+    </div>`;
+
+  if(awaitingHp) return `
+  ${loadingBadge}
+  <div class="grid2">${inputRail}
+    <div class="quote-shell">
+      <div class="card no-print" style="text-align:center;padding:30px 16px">
+        <h3>أدخل القدرة المطلوبة (HP)</h3>
+        <div class="note">اكتب القدرة بالحصان واضغط «تأكيد» لعرض السعر وتفاصيل المنظومة.</div>
+      </div>
     </div>
+  </div>`;
+
+  return `
+  ${loadingBadge}
+  <div class="grid2">${inputRail}
 
     <div id="quotePrintArea" class="quote-shell ${quoteLoading?'quote-loading':''}">
       <div class="card quote-banner" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;align-items:center;padding-top:16px;padding-bottom:16px">
