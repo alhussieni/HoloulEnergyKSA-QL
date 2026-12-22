@@ -103,22 +103,23 @@ export async function buildComparison(callEngine: CallEngine, input: any, auth: 
   if (base.status !== 200) return { status: base.status, body: { error: base.data?.error || "engine error" } };
   const options: any[] = (base.data.panelOptions || []).slice(0, MAX_PANELS);
 
-  // 2) each panel x each scope through the real engine
-  const jobs: Promise<any>[] = [];
+  // 2) each panel x each scope through the real engine — كلها في طلب واحد (quote-batch)
+  // عشان ما نعديش حد Supabase لعدد النداءات بين الدوال مهما زاد عدد الألواح.
+  const jobs: { opt: any; scope: string; inp: any }[] = [];
   for (const opt of options) {
     for (const scope of Object.keys(scopeMap)) {
-      const inp = { ...input, panelIdx: opt.idx, toggles: scopeMap[scope] };
-      const p = admin ? callEngine("admin-view", { adminToken, input: inp }) : callEngine("quote", { input: inp });
-      jobs.push(p.then((r) => ({ opt, scope, r })));
+      jobs.push({ opt, scope, inp: { ...input, panelIdx: opt.idx, toggles: scopeMap[scope] } });
     }
   }
-  const results = await Promise.all(jobs);
+  const batch = await callEngine("quote-batch", { ...(admin ? { adminToken } : {}), inputs: jobs.map((j) => j.inp) });
+  if (batch.status === 401) return UNAUTH;
+  if (batch.status !== 200) return { status: batch.status, body: { error: batch.data?.error || "engine error" } };
 
   const rows: Record<number, any> = {};
-  for (const { opt, scope, r } of results) {
-    if (r.status === 401) return UNAUTH;
-    if (r.status !== 200 || !r.data?.quote) continue; // skip a panel the engine can't price
-    const q = r.data.quote;
+  for (let i = 0; i < jobs.length; i++) {
+    const { opt, scope } = jobs[i];
+    const q = batch.data?.results?.[i]?.quote;
+    if (!q) continue; // skip a panel the engine can't price
     const row = rows[opt.idx] || (rows[opt.idx] = {
       idx: opt.idx, brand: opt.brand, power: opt.power,
       totalPanels: q.totalPanels, panelsPerString: q.panelsPerString, arrays: q.arrays,

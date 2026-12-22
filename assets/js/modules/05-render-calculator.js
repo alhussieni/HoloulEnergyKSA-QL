@@ -130,6 +130,7 @@ function renderIrrigationCalc(){
       <div class="card no-print" style="background:#FEECEA;border-color:#F3B0A3;display:flex;align-items:center;gap:10px;padding:14px 16px">
         <span style="font-size:22px;flex:0 0 auto">⚠️</span>
         <div style="font-weight:700;font-size:13px;color:#8A2E1D;line-height:1.6">${q.inverterOversizeWarning.message}</div>
+        ${upsizeRejected() ? `<button type="button" class="btn small" id="upsizeRedo">تكبير الانفرتر</button>` : ''}
       </div>` : ''}
       <div class="card summary-card no-print">
         <h3 style="margin-bottom:6px">ملخص المنظومة <span class="tag">${q.invBrandName||'VEICHI'} ${q.invKW} KW</span></h3>

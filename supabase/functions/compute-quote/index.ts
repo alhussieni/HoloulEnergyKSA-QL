@@ -112,7 +112,8 @@ function computeQuote(D: any, inp: any) {
   // الهامش بالسالب = تصغير يدوي مقصود: ما نرجّعش الانفرتر لأكبر تلقائيًا (كان بيلغي التصغير)، ويظهر تحذير
   // inverterOversizeWarning لو قدرة الألواح فوق الحد الأقصى للانفرتر الأصغر. الهامش صفر/موجب: السلوك زي ما هو.
   const motorPick = pickPumpInverter(D, inverterCalcKW);
-  const pumpPick = invMargin < 0 ? motorPick : pickPumpInverter(D, inverterCalcKW, calcKW);
+  // inverterAutoUpsize === false: المندوب رفض تكبير الانفرتر من رسالة التأكيد — نفضل على انفرتر قدرة الموتور ويظهر التحذير.
+  const pumpPick = invMargin < 0 || inp.inverterAutoUpsize === false ? motorPick : pickPumpInverter(D, inverterCalcKW, calcKW);
   const inverterAutoUpsizedFromKW: number | null = pumpPick.idx > motorPick.idx ? motorPick.picked.kw : null;
   const inv = pumpPick.picked;
   const invKW = inv.kw;
@@ -1338,6 +1339,23 @@ Deno.serve(async (req: Request) => {
     try { inp = resolveInput(D, body.input); } catch (e) { return json({ error: (e as Error).message }, 400); }
     const q = computeQuote(D, inp);
     return json({ config: D, quote: adminView(q) });
+  }
+
+  // عدة عروض في طلب واحد (مقارنة الألواح): Supabase بيحدّ عدد النداءات بين الدوال، فبنحسبها كلها هنا بنفس المحرّك.
+  // من غير adminToken بيرجع نفس عرض البيع العام (زي action "quote") من غير تكلفة.
+  if (body.action === "quote-batch") {
+    const admin = !!body.adminToken;
+    if (admin && !(await checkAdminToken(body.adminToken))) return json({ error: "admin session expired" }, 401);
+    const inputs = body.inputs;
+    if (!Array.isArray(inputs) || inputs.length > 100) return json({ error: "inputs must be an array of up to 100" }, 400);
+    return json({
+      results: inputs.map((raw: any) => {
+        try {
+          const q = computeQuote(D, resolveInput(D, raw));
+          return { quote: admin ? adminView(q) : publicView(q) };
+        } catch (e) { return { error: (e as Error).message }; }
+      }),
+    });
   }
 
   if (body.action === "cart-admin-view") {

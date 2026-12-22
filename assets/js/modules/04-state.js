@@ -8,6 +8,7 @@ const state = {
   panelsPerStringAdjust: 0,
   stringsAdjust: 0,
   inverterPowerIncrease: 0,
+  upsizeDecision: null, // { key, ok } — قرار المندوب في رسالة تكبير الانفرتر لنفس المدخلات
   discountOverrideIdx: null,
   specialDiscountAmt: 0,
   toggles: {panel:true, inverter:true, ip65:false, combiner:true, cables:true, mc4:true,
@@ -118,13 +119,37 @@ document.addEventListener('input', e=>{
   const tbl = el.closest('table');
   if(tbl) tbl.classList.toggle('has-notes', Array.from(tbl.querySelectorAll('[data-itemnote]')).some(i=>i.value.trim()));
 });
+/* ---- تكبير الانفرتر بسبب عدد الألواح: موافقة/رفض المندوب ---- */
+function upsizeKey(o){ return JSON.stringify([o.hp, o.panelIdx, o.panelsPerStringAdjust || 0, o.stringsAdjust || 0, o.inverterPowerIncrease || 0]); }
+function upsizeRejected(){ const d = state.upsizeDecision; return !!d && !d.ok && d.key === upsizeKey(state); }
+function restoreUpsize(s){ state.upsizeDecision = s.inverterAutoUpsize === false ? { key: upsizeKey(s), ok: false } : null; }
+function setUpsizeDecision(ok){ state.upsizeDecision = { key: upsizeKey(state), ok }; }
+function maybeAskUpsize(){
+  const q = cachedQuote;
+  const old = document.getElementById('upsizeOverlay'); if(old) old.remove();
+  // للموظفين فقط — العميل (بدون تسجيل دخول) يفضل على التكبير التلقائي
+  if(currentView !== 'calc' || state.calcSystem !== 'irrigation' || engineError || !q || !q.inverterAutoUpsizedFromKW || !cmpIsStaff()) return;
+  if(state.upsizeDecision && state.upsizeDecision.key === upsizeKey(state)) return;
+  const o = document.createElement('div'); o.id = 'upsizeOverlay'; o.className = 'no-print'; o.dir = 'rtl';
+  o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px';
+  o.innerHTML = `<div class="card" role="dialog" aria-modal="true" style="max-width:440px;width:100%;background:#fff">
+    <h3 style="margin-top:0">⚠️ تأكيد تكبير الانفرتر</h3>
+    <p style="line-height:1.8">قدرة الألواح (${fmt1(q.calcKW)} كيلوواط — ${q.totalPanels} لوح) أكبر من تحمّل انفرتر <b>${q.inverterAutoUpsizedFromKW} KW</b> المناسب لحجم المنظومة.<br>هل توافق على تكبير الانفرتر إلى <b>${q.invKW} KW</b>؟</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn small" type="button" id="upsizeOk">موافق — ${q.invKW} KW</button>
+      <button class="btn ghost small" type="button" id="upsizeNo">رفض — الإبقاء على ${q.inverterAutoUpsizedFromKW} KW</button>
+    </div></div>`;
+  document.body.appendChild(o);
+  o.querySelector('#upsizeOk').onclick = ()=>{ setUpsizeDecision(true); o.remove(); };
+  o.querySelector('#upsizeNo').onclick = ()=>{ setUpsizeDecision(false); o.remove(); scheduleRefresh(0); };
+}
 function inputSig(o){
   const notes = (o === state) ? cleanNotes() : (o && o.itemNotes) || {};
-  return JSON.stringify([o.hp, o.panelIdx, o.structureType || 'FIXED', o.toggles || {}, o.specialDiscountAmt || 0, o.discountOverrideIdx == null ? null : o.discountOverrideIdx, notes, o.panelsPerStringAdjust || 0, o.stringsAdjust || 0, o.inverterPowerIncrease || 0]);
+  return JSON.stringify([o.hp, o.panelIdx, o.structureType || 'FIXED', o.toggles || {}, o.specialDiscountAmt || 0, o.discountOverrideIdx == null ? null : o.discountOverrideIdx, notes, o.panelsPerStringAdjust || 0, o.stringsAdjust || 0, o.inverterPowerIncrease || 0, o === state ? upsizeRejected() : o.inverterAutoUpsize === false]);
 }
 function phoneTail(v){ return String(v||'').replace(/\D/g,'').slice(-9); }
 function currentQuoteKey(q){
-  return JSON.stringify([state.hp, state.panelIdx, state.structureType, state.toggles, state.specialDiscountAmt, state.discountOverrideIdx, state.client, state.clientPhone, Math.round(q.finalTotal), cleanNotes(), state.panelsPerStringAdjust || 0, state.stringsAdjust || 0, state.inverterPowerIncrease || 0]);
+  return JSON.stringify([state.hp, state.panelIdx, state.structureType, state.toggles, state.specialDiscountAmt, state.discountOverrideIdx, state.client, state.clientPhone, Math.round(q.finalTotal), cleanNotes(), state.panelsPerStringAdjust || 0, state.stringsAdjust || 0, state.inverterPowerIncrease || 0, upsizeRejected()]);
 }
 function qlDisplay(q){
   if(savedQuoteInfo && savedQuoteInfo.key === currentQuoteKey(q)){
@@ -162,6 +187,7 @@ async function saveLead(q){
     stringsAdjust: state.stringsAdjust || 0,
     inverterPowerIncrease: state.inverterPowerIncrease || 0
   };
+  if(upsizeRejected()) snapshot.inverterAutoUpsize = false;
   { const n = cleanNotes(); if(Object.keys(n).length) snapshot.itemNotes = n; }
   if(revisionParent && revisionParent.phone === phoneTail(state.clientPhone) && (revisionParent.explicit || revisionParent.hp === state.hp)){
     snapshot.revisionOf = revisionParent.ref;
@@ -302,6 +328,7 @@ function loadPrevLead(lead){
   state.panelsPerStringAdjust = s.panelsPerStringAdjust || 0;
   state.stringsAdjust = s.stringsAdjust || 0;
   state.inverterPowerIncrease = s.inverterPowerIncrease || 0;
+  restoreUpsize(s);
   setQuoteNotes(s.itemNotes);
   if(discountUnlocked) state.discountOverrideIdx = s.discountOverrideIdx ?? null;
   refresh();
@@ -327,6 +354,7 @@ function applyCrmEditHandoff(){
   state.panelsPerStringAdjust = s.panelsPerStringAdjust || 0;
   state.stringsAdjust = s.stringsAdjust || 0;
   state.inverterPowerIncrease = s.inverterPowerIncrease || 0;
+  restoreUpsize(s);
   setQuoteNotes(s.itemNotes);
   if(typeof discountUnlocked !== 'undefined' && discountUnlocked) state.discountOverrideIdx = s.discountOverrideIdx ?? null;
   revisionParent = h.refCode ? { ref: h.refCode, phone: phoneTail(state.clientPhone), hp: s.hp, explicit: true, sig: inputSig(s), ql: h.qlCode || null, total: (h.total != null ? Math.round(Number(h.total)) : null) } : null;

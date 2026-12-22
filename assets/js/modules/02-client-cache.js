@@ -178,6 +178,7 @@ function buildEngineInput(){
     panelsPerStringAdjust: state.panelsPerStringAdjust,
     stringsAdjust: state.stringsAdjust,
     inverterPowerIncrease: state.inverterPowerIncrease,
+    ...(upsizeRejected() ? { inverterAutoUpsize: false } : {}),
     toggles: state.toggles
   };
 }

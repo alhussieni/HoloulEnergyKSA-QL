@@ -533,6 +533,7 @@ function wire(){
     document.getElementById('in_hp').onkeydown = e=>{ if(e.key==='Enter') confirmHp(); };
     document.getElementById('in_panel').onchange = e=>{state.panelIdx=+e.target.value; scheduleRefresh();};
     const cmpBtn = document.getElementById('cmp_open'); if(cmpBtn) cmpBtn.onclick = ()=>openPanelCompare();
+    const redo = document.getElementById('upsizeRedo'); if(redo) redo.onclick = ()=>{ setUpsizeDecision(true); scheduleRefresh(0); };
     const confirmAdv = ()=>{
       state.panelsPerStringAdjust = +document.getElementById('in_pps').value || 0;
       state.stringsAdjust = +document.getElementById('in_str').value || 0;
@@ -1861,6 +1862,7 @@ async function refresh(){
   await refreshQuote();
   quoteLoading = false;
   render();
+  maybeAskUpsize();
 }
 let refreshTimer = null;
 /* معلومات الأدمن الإضافية: فك القفل بالباسورد → طيّ/فتح بدون باسورد → قفل بيرجّع طلب الباسورد */

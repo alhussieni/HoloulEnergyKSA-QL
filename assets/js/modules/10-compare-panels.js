@@ -31,10 +31,11 @@ function cmpIsStaff(){ return !!cmpAuth(); }
 async function cmpFetch(retried){
   const auth = cmpAuth();
   if(!auth) throw new Error('المقارنة متاحة لموظفي الشركة فقط — سجّل الدخول كمندوب أو أدمن.');
+  const input = buildEngineInput(); delete input.inverterAutoUpsize;   // رفض التكبير يخص اللوح المختار فقط
   const res = await fetch(COMPARE_FN, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY, 'apikey': SUPABASE_ANON_KEY },
-    body: JSON.stringify({ input: buildEngineInput(), ...auth })
+    body: JSON.stringify({ input, ...auth })
   });
   let d; try{ d = await res.json(); }catch(e){ throw new Error('استجابة غير صالحة من الخادم'); }
   if(res.status === 401){
