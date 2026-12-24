@@ -63,6 +63,21 @@ function maxPumpPctOf(aq){
 }
 function pumpPct(){ return state.discountMode === 'pct' ? (state.specialDiscountPct || 0) : 0; }
 function restoreDiscountPct(s){ state.specialDiscountPct = s.specialDiscountPct || 0; state.discountMode = state.specialDiscountPct > 0 ? 'pct' : 'amt'; }
+/* خانتي القيمة والنسبة مرتبطتين: الأساس = السعر بعد خصم الفئة (نفس حساب السيرفر). آخر خانة اتكتبت هي اللي بتتحفظ. */
+function discountFields(q){
+  const base = q && q.netAfterDiscount > 0 ? q.netAfterDiscount : 0;
+  if(state.discountMode === 'pct') return { pct: state.specialDiscountPct, amt: base ? Math.round(base * state.specialDiscountPct) / 100 : '' };
+  const amt = state.specialDiscountAmt || 0;
+  return { amt, pct: base ? Math.round(amt / base * 10000) / 100 : '' };
+}
+function syncDiscountFields(from){
+  const a = document.getElementById('in_specialdiscount'), p = document.getElementById('in_specialpct');
+  if(!a || !p) return;
+  a.dataset.src = from;
+  const base = cachedQuote && cachedQuote.netAfterDiscount > 0 ? cachedQuote.netAfterDiscount : 0;
+  const src = from === 'pct' ? p : a, dst = from === 'pct' ? a : p;
+  dst.value = !base || src.value === '' ? '' : from === 'pct' ? Math.round(base * src.value) / 100 : Math.round(src.value / base * 10000) / 100;
+}
 function enforcePumpFloor(aq, refreshAgain){
   const cap = maxPumpDiscountOf(aq);
   if(cap == null) return false;
@@ -178,7 +193,7 @@ function maybeAskUpsize(){
 function signBtn(id){ return `<button class="btn ghost small" type="button" data-flipsign="${id}" aria-label="تغيير الإشارة موجب/سالب" style="flex:0 0 auto;min-width:56px;font-size:16px" dir="ltr">+/−</button>`; }
 document.addEventListener('click', e=>{
   const b = e.target.closest && e.target.closest('[data-flipsign]'); if(!b) return;
-  const el = document.getElementById(b.dataset.flipsign); if(el && +el.value) el.value = -el.value;
+  const el = document.getElementById(b.dataset.flipsign); if(el && +el.value){ el.value = -el.value; el.dispatchEvent(new Event('input')); }
 });
 function inputSig(o){
   const notes = (o === state) ? cleanNotes() : (o && o.itemNotes) || {};

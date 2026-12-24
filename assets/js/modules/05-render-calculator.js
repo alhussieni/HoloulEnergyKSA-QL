@@ -80,18 +80,17 @@ function renderIrrigationCalc(){
 
           ${discountUnlocked ? `
           <label>خصم خاص <span style="color:var(--muted);font-weight:400">(قبل الضريبة)</span></label>
-          <div style="display:flex;gap:16px;margin:2px 0 8px">
-            <label class="tgl"><input type="radio" name="discmode" value="amt" ${state.discountMode!=='pct'?'checked':''}> مبلغ (﷼)</label>
-            <label class="tgl"><input type="radio" name="discmode" value="pct" ${state.discountMode==='pct'?'checked':''}> نسبة (%)</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div><div style="font-size:11px;color:var(--muted);margin:0 0 4px">القيمة (﷼)</div>
+              <input type="number" id="in_specialdiscount" value="${discountFields(q).amt}" step="50" style="width:100%"></div>
+            <div><div style="font-size:11px;color:var(--muted);margin:0 0 4px">النسبة (%)</div>
+              <input type="number" id="in_specialpct" value="${discountFields(q).pct}" step="0.5" style="width:100%"></div>
           </div>
-          <div style="display:flex;gap:8px">
-            ${state.discountMode==='pct'
-              ? `<input type="number" id="in_specialdiscount" value="${state.specialDiscountPct}" min="0" step="0.5" style="flex:1;min-width:0">`
-              : `<input type="number" id="in_specialdiscount" value="${state.specialDiscountAmt}" step="50" style="flex:1;min-width:0">
-            ${signBtn('in_specialdiscount')}`}
-            <button class="btn small" id="specialdiscount_confirm" type="button">تأكيد</button>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            ${signBtn('in_specialdiscount')}
+            <button class="btn small" id="specialdiscount_confirm" type="button" style="flex:1">تأكيد</button>
           </div>
-          <div class="note" style="font-size:11px;margin:4px 0 6px">${maxPumpDiscountOf(adminFinancials)!=null ? `أقصى خصم: ${maxPumpPctOf(adminFinancials)}% = ${maxPumpDiscountOf(adminFinancials).toLocaleString('en-US')} ﷼ (أقل ربح ${MIN_MARGIN_PCT}%). ` : ''}${state.discountMode==='pct' ? (state.specialDiscountPct>0 && !awaitingHp ? `قيمة الخصم: ${fmt(q.manualDiscountAmt)} ﷼` : '') : 'رقم سالب (مثل ‎-1000) = زيادة السعر.'}</div>` : ''}
+          <div class="note" style="font-size:11px;margin:4px 0 6px">${maxPumpDiscountOf(adminFinancials)!=null ? `أقصى خصم: ${maxPumpPctOf(adminFinancials)}% = ${maxPumpDiscountOf(adminFinancials).toLocaleString('en-US')} ﷼ (أقل ربح ${MIN_MARGIN_PCT}%). ` : ''}اكتب في أي خانة والتانية تتحسب. رقم سالب في القيمة = زيادة السعر.</div>` : ''}
         </details>
       </div>
 

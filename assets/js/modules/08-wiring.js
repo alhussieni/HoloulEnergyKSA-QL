@@ -550,26 +550,30 @@ function wire(){
     const confirmSpecialDiscount = ()=>{
       const el = document.getElementById('in_specialdiscount');
       if(!el) return;
-      let v = +el.value || 0;
+      const pctEl = document.getElementById('in_specialpct');
+      // آخر خانة المستخدم كتب فيها هي المرجع؛ لو ما كتبش حاجة نفضل على الطريقة الحالية
+      state.discountMode = el.dataset.src || state.discountMode;
+      let v = +(state.discountMode === 'pct' ? pctEl : el).value || 0;
       if(state.discountMode === 'pct'){
         v = Math.max(0, v);   // النسبة للخصم فقط — الزيادة من خانة المبلغ
         const max = maxPumpPctOf(adminFinancials);
         if(max != null && v > max){ alert(`أقصى نسبة خصم متاحة ${max}% — أقل ربح ${MIN_MARGIN_PCT}%.`); v = max; }
-        state.specialDiscountPct = v; state.specialDiscountAmt = 0; el.value = v;
+        state.specialDiscountPct = v; state.specialDiscountAmt = 0;
       } else {
         const cap = maxPumpDiscountOf(adminFinancials);
-        if(cap != null && v > cap){ alert(`أقصى خصم خاص متاح ${cap.toLocaleString('en-US')} ﷼ (قبل الضريبة) — أقل ربح ${MIN_MARGIN_PCT}%.`); v = cap; el.value = cap; }
-        state.specialDiscountAmt = v;
+        if(cap != null && v > cap){ alert(`أقصى خصم خاص متاح ${cap.toLocaleString('en-US')} ﷼ (قبل الضريبة) — أقل ربح ${MIN_MARGIN_PCT}%.`); v = cap; }
+        state.specialDiscountAmt = v; state.specialDiscountPct = 0;
       }
       scheduleRefresh();
     };
-    document.querySelectorAll('input[name="discmode"]').forEach(x=>x.onchange=()=>{
-      state.discountMode = x.value; state.specialDiscountAmt = 0; state.specialDiscountPct = 0; scheduleRefresh(0);
-    });
     const specBtn = document.getElementById('specialdiscount_confirm');
     if(specBtn) specBtn.onclick = confirmSpecialDiscount;
     const specInput = document.getElementById('in_specialdiscount');
     if(specInput) specInput.onkeydown = e=>{ if(e.key==='Enter') confirmSpecialDiscount(); };
+    const pctInput = document.getElementById('in_specialpct');
+    if(pctInput) pctInput.onkeydown = specInput.onkeydown;
+    if(specInput) specInput.oninput = ()=>syncDiscountFields('amt');
+    if(pctInput) pctInput.oninput = ()=>syncDiscountFields('pct');
     const unlockBtn = document.getElementById('unlockDiscount');
     if(unlockBtn) unlockBtn.onclick = ()=>adminPasswordGate(()=>{ discountUnlocked=true; scheduleRefresh(); });
     document.querySelectorAll('[data-tgl]').forEach(c=>c.onchange=()=>{state.toggles[c.dataset.tgl]=c.checked; scheduleRefresh();});
