@@ -259,7 +259,13 @@ function computeQuote(D: any, inp: any, minMarginPct: number = MIN_MARGIN_PCT) {
   const maxManual = Math.max(0, Math.floor((netAfterDiscount - floorCost / (1 - minMarginPct / 100)) * 100) / 100);
   // الخصم الخاص: نسبة من السعر بعد خصم الفئة (specialDiscountPct) أو مبلغ صريح (specialDiscountAmt)
   const pct = Number(inp.specialDiscountPct) || 0;
-  const requestedManual = pct > 0 ? Math.round(netAfterDiscount * pct) / 100 : (inp.specialDiscountAmt || 0);
+  // totalDiscountPct / totalDiscountAmt = إجمالي الخصم المطلوب (خصم الفئة + الخاص): النسبة من السعر قبل أي خصم.
+  // الخصم الخاص = الإجمالي − خصم الفئة (سالب لو الإجمالي أقل من خصم الفئة). لو مش مبعوتين يشتغل الأسلوب القديم.
+  const num = (x: any) => (x == null || x === "" || !isFinite(Number(x)) ? null : Number(x));
+  const totPct = num(inp.totalDiscountPct), totAmt = num(inp.totalDiscountAmt);
+  const total = totPct != null ? Math.round(sellTotal * totPct) / 100 : totAmt;
+  const requestedManual = total != null ? Math.round((total - discountTotal) * 100) / 100
+    : pct > 0 ? Math.round(netAfterDiscount * pct) / 100 : (inp.specialDiscountAmt || 0);
   const manualDiscountAmt = Math.min(maxManual, requestedManual);   // الرقم السالب (زيادة سعر) بيعدّي زي ما هو
   const manualDiscountCapped = requestedManual > maxManual + 0.005;
   const netAfterManual = netAfterDiscount - manualDiscountAmt;

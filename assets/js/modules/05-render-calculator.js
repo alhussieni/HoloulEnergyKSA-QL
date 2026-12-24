@@ -79,7 +79,7 @@ function renderIrrigationCalc(){
           </select>` : '<button class="btn ghost small" id="unlockDiscount" type="button" style="margin-top:6px">فك القفل</button>'}
 
           ${discountUnlocked ? `
-          <label>خصم خاص <span style="color:var(--muted);font-weight:400">(قبل الضريبة)</span></label>
+          <label>إجمالي الخصم <span style="color:var(--muted);font-weight:400">(فئة العميل + الخاص، قبل الضريبة)</span></label>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             <div><div style="font-size:11px;color:var(--muted);margin:0 0 4px">القيمة (﷼)</div>
               <input type="number" id="in_specialdiscount" value="${discountFields(q).amt}" step="50" style="width:100%"></div>
@@ -90,7 +90,7 @@ function renderIrrigationCalc(){
             ${signBtn('in_specialdiscount')}
             <button class="btn small" id="specialdiscount_confirm" type="button" style="flex:1">تأكيد</button>
           </div>
-          <div class="note" style="font-size:11px;margin:4px 0 6px">${maxPumpDiscountOf(adminFinancials)!=null ? `أقصى خصم: ${maxPumpPctOf(adminFinancials)}% = ${maxPumpDiscountOf(adminFinancials).toLocaleString('en-US')} ﷼ (أقل ربح ${MIN_MARGIN_PCT}%). ` : ''}اكتب في أي خانة والتانية تتحسب. رقم سالب في القيمة = زيادة السعر.</div>` : ''}
+          <div class="note" style="font-size:11px;margin:4px 0 6px">${q ? `خصم الفئة: ${fmt(q.discountTotal)} ﷼ (${pctOf(q.discountTotal, q.sellTotal)}%). ` : ''}${maxTotalDiscountOf(adminFinancials) ? `أقصى إجمالي خصم: ${maxTotalDiscountOf(adminFinancials).pct}% = ${maxTotalDiscountOf(adminFinancials).amt.toLocaleString('en-US')} ﷼ (أقل ربح ${MIN_MARGIN_PCT}%). ` : ''}عدّل أي خانة والتانية تتحسب. امسح الخانتين للرجوع لخصم الفئة.</div>` : ''}
         </details>
       </div>
 

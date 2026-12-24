@@ -546,24 +546,20 @@ function wire(){
       document.getElementById(id).onkeydown = e=>{ if(e.key==='Enter') confirmAdv(); };
     });
     const discSel = document.getElementById('in_discount');
-    if(discSel) discSel.onchange = e=>{ state.discountOverrideIdx=+e.target.value; scheduleRefresh(); };
+    if(discSel) discSel.onchange = e=>{ state.discountOverrideIdx=+e.target.value; clearDiscountOverride(); scheduleRefresh(); };
     const confirmSpecialDiscount = ()=>{
       const el = document.getElementById('in_specialdiscount');
       if(!el) return;
       const pctEl = document.getElementById('in_specialpct');
-      // آخر خانة المستخدم كتب فيها هي المرجع؛ لو ما كتبش حاجة نفضل على الطريقة الحالية
-      state.discountMode = el.dataset.src || state.discountMode;
-      let v = +(state.discountMode === 'pct' ? pctEl : el).value || 0;
-      if(state.discountMode === 'pct'){
-        v = Math.max(0, v);   // النسبة للخصم فقط — الزيادة من خانة المبلغ
-        const max = maxPumpPctOf(adminFinancials);
-        if(max != null && v > max){ alert(`أقصى نسبة خصم متاحة ${max}% — أقل ربح ${MIN_MARGIN_PCT}%.`); v = max; }
-        state.specialDiscountPct = v; state.specialDiscountAmt = 0;
-      } else {
-        const cap = maxPumpDiscountOf(adminFinancials);
-        if(cap != null && v > cap){ alert(`أقصى خصم خاص متاح ${cap.toLocaleString('en-US')} ﷼ (قبل الضريبة) — أقل ربح ${MIN_MARGIN_PCT}%.`); v = cap; }
-        state.specialDiscountAmt = v; state.specialDiscountPct = 0;
-      }
+      const mode = el.dataset.src;
+      if(!mode) return;   // ما اتعدلش حاجة
+      const raw = (mode === 'pct' ? pctEl : el).value;
+      if(raw === ''){ clearDiscountOverride(); scheduleRefresh(); return; }
+      let v = +raw || 0;
+      const max = maxTotalDiscountOf(adminFinancials);
+      if(max && v > max[mode]){ alert(`أقصى إجمالي خصم متاح ${max.amt.toLocaleString('en-US')} ﷼ (${max.pct}%) — أقل ربح ${MIN_MARGIN_PCT}%.`); v = max[mode]; }
+      clearDiscountOverride();
+      state.totalDiscount = { mode, v };
       scheduleRefresh();
     };
     const specBtn = document.getElementById('specialdiscount_confirm');

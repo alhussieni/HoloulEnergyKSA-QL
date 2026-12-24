@@ -11,6 +11,7 @@ const state = {
   upsizeDecision: null, // { key, ok } — قرار المندوب في رسالة تكبير الانفرتر لنفس المدخلات
   discountOverrideIdx: null,
   specialDiscountAmt: 0,
+  totalDiscount: null, // {mode:'amt'|'pct', v} = إجمالي خصم معدّل يدويًا؛ null = خصم الفئة بس
   discountMode: 'amt', specialDiscountPct: 0, // 'pct' = الخصم الخاص كنسبة (حاسبة الري)
   toggles: {panel:true, inverter:true, ip65:false, combiner:true, cables:true, mc4:true,
             structure:false, concrete:false, earth:false, reactor:false, civilworks:false, elecworks:false, supply:false},
@@ -62,27 +63,45 @@ function maxPumpPctOf(aq){
   return cap == null || !(aq.netAfterDiscount > 0) ? null : Math.floor(cap / aq.netAfterDiscount * 10000) / 100;
 }
 function pumpPct(){ return state.discountMode === 'pct' ? (state.specialDiscountPct || 0) : 0; }
-function restoreDiscountPct(s){ state.specialDiscountPct = s.specialDiscountPct || 0; state.discountMode = state.specialDiscountPct > 0 ? 'pct' : 'amt'; }
-/* خانتي القيمة والنسبة مرتبطتين: الأساس = السعر بعد خصم الفئة (نفس حساب السيرفر). آخر خانة اتكتبت هي اللي بتتحفظ. */
-function discountFields(q){
-  const base = q && q.netAfterDiscount > 0 ? q.netAfterDiscount : 0;
-  if(state.discountMode === 'pct') return { pct: state.specialDiscountPct, amt: base ? Math.round(base * state.specialDiscountPct) / 100 : '' };
-  const amt = state.specialDiscountAmt || 0;
-  return { amt, pct: base ? Math.round(amt / base * 10000) / 100 : '' };
+function restoreDiscountPct(s){
+  state.totalDiscount = s.totalDiscountPct != null ? { mode:'pct', v:s.totalDiscountPct } : s.totalDiscountAmt != null ? { mode:'amt', v:s.totalDiscountAmt } : null;
+  state.specialDiscountPct = s.specialDiscountPct || 0; state.discountMode = state.specialDiscountPct > 0 ? 'pct' : 'amt'; }
+/* خانتي القيمة والنسبة = إجمالي الخصم (الفئة + الخاص)، والنسبة من السعر قبل الخصم. */
+function totalDiscountInput(){
+  const t = state.totalDiscount;
+  return !t ? {} : t.mode === 'pct' ? { totalDiscountPct: t.v } : { totalDiscountAmt: t.v };
 }
+function pctOf(amt, base){ return base > 0 ? Math.round(amt / base * 10000) / 100 : ''; }
+function discountFields(q){
+  if(!q) return { amt:'', pct:'' };
+  const amt = Math.round(((q.discountTotal || 0) + (q.manualDiscountAmt || 0)) * 100) / 100;
+  return { amt, pct: pctOf(amt, q.sellTotal) };
+}
+function maxTotalDiscountOf(aq){
+  const cap = maxPumpDiscountOf(aq);
+  if(cap == null) return null;
+  const amt = Math.round(((aq.discountTotal || 0) + cap) * 100) / 100;
+  return { amt, pct: aq.sellTotal > 0 ? Math.floor(amt / aq.sellTotal * 10000) / 100 : 0 };
+}
+function clearDiscountOverride(){ state.totalDiscount = null; state.specialDiscountAmt = 0; state.specialDiscountPct = 0; state.discountMode = 'amt'; }
 function syncDiscountFields(from){
   const a = document.getElementById('in_specialdiscount'), p = document.getElementById('in_specialpct');
   if(!a || !p) return;
   a.dataset.src = from;
-  const base = cachedQuote && cachedQuote.netAfterDiscount > 0 ? cachedQuote.netAfterDiscount : 0;
+  const base = cachedQuote && cachedQuote.sellTotal > 0 ? cachedQuote.sellTotal : 0;
   const src = from === 'pct' ? p : a, dst = from === 'pct' ? a : p;
-  dst.value = !base || src.value === '' ? '' : from === 'pct' ? Math.round(base * src.value) / 100 : Math.round(src.value / base * 10000) / 100;
+  dst.value = !base || src.value === '' ? '' : from === 'pct' ? Math.round(base * src.value) / 100 : pctOf(+src.value, base);
 }
 function enforcePumpFloor(aq, refreshAgain){
   const cap = maxPumpDiscountOf(aq);
   if(cap == null) return false;
   let msg;
-  if(state.discountMode === 'pct'){
+  if(state.totalDiscount){
+    const max = maxTotalDiscountOf(aq), k = state.totalDiscount.mode;
+    if(!(state.totalDiscount.v > max[k] + (k === 'pct' ? 0.001 : 0.005))) return false;
+    msg = `الخصم أعلى من المسموح.\nتم تخفيضه لأقصى إجمالي خصم ${max.amt.toLocaleString('en-US')} ﷼ (${max.pct}%) — أقل ربح ${MIN_MARGIN_PCT}%.`;
+    state.totalDiscount = { mode: k, v: max[k] };
+  } else if(state.discountMode === 'pct'){
     const max = maxPumpPctOf(aq);
     if(!(pumpPct() > max + 0.001)) return false;
     msg = `نسبة الخصم (${state.specialDiscountPct}%) أعلى من المسموح.\nتم تخفيضها إلى ${max}% — أقل ربح ${MIN_MARGIN_PCT}%.`;
@@ -197,11 +216,11 @@ document.addEventListener('click', e=>{
 });
 function inputSig(o){
   const notes = (o === state) ? cleanNotes() : (o && o.itemNotes) || {};
-  return JSON.stringify([o.hp, o.panelIdx, o.structureType || 'FIXED', o.toggles || {}, o.specialDiscountAmt || 0, o.discountOverrideIdx == null ? null : o.discountOverrideIdx, notes, o.panelsPerStringAdjust || 0, o.stringsAdjust || 0, o.inverterPowerIncrease || 0, o === state ? upsizeRejected() : o.inverterAutoUpsize === false, o === state ? pumpPct() : (o.specialDiscountPct || 0)]);
+  return JSON.stringify([o.hp, o.panelIdx, o.structureType || 'FIXED', o.toggles || {}, o.specialDiscountAmt || 0, o.discountOverrideIdx == null ? null : o.discountOverrideIdx, notes, o.panelsPerStringAdjust || 0, o.stringsAdjust || 0, o.inverterPowerIncrease || 0, o === state ? upsizeRejected() : o.inverterAutoUpsize === false, o === state ? pumpPct() : (o.specialDiscountPct || 0), o === state ? totalDiscountInput() : {totalDiscountPct:o.totalDiscountPct, totalDiscountAmt:o.totalDiscountAmt}]);
 }
 function phoneTail(v){ return String(v||'').replace(/\D/g,'').slice(-9); }
 function currentQuoteKey(q){
-  return JSON.stringify([state.hp, state.panelIdx, state.structureType, state.toggles, state.specialDiscountAmt, state.discountOverrideIdx, state.client, state.clientPhone, Math.round(q.finalTotal), cleanNotes(), state.panelsPerStringAdjust || 0, state.stringsAdjust || 0, state.inverterPowerIncrease || 0, upsizeRejected(), pumpPct()]);
+  return JSON.stringify([state.hp, state.panelIdx, state.structureType, state.toggles, state.specialDiscountAmt, state.discountOverrideIdx, state.client, state.clientPhone, Math.round(q.finalTotal), cleanNotes(), state.panelsPerStringAdjust || 0, state.stringsAdjust || 0, state.inverterPowerIncrease || 0, upsizeRejected(), pumpPct(), totalDiscountInput()]);
 }
 function qlDisplay(q){
   if(savedQuoteInfo && savedQuoteInfo.key === currentQuoteKey(q)){
@@ -241,6 +260,7 @@ async function saveLead(q){
   };
   if(upsizeRejected()) snapshot.inverterAutoUpsize = false;
   if(pumpPct() > 0){ snapshot.specialDiscountPct = pumpPct(); snapshot.specialDiscountAmt = 0; }
+  if(state.totalDiscount) Object.assign(snapshot, totalDiscountInput(), { specialDiscountAmt: 0 });
   { const n = cleanNotes(); if(Object.keys(n).length) snapshot.itemNotes = n; }
   if(revisionParent && revisionParent.phone === phoneTail(state.clientPhone) && (revisionParent.explicit || revisionParent.hp === state.hp)){
     snapshot.revisionOf = revisionParent.ref;
