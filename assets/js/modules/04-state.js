@@ -11,6 +11,7 @@ const state = {
   upsizeDecision: null, // { key, ok } — قرار المندوب في رسالة تكبير الانفرتر لنفس المدخلات
   discountOverrideIdx: null,
   specialDiscountAmt: 0,
+  discountMode: 'amt', specialDiscountPct: 0, // 'pct' = الخصم الخاص كنسبة (حاسبة الري)
   toggles: {panel:true, inverter:true, ip65:false, combiner:true, cables:true, mc4:true,
             structure:false, concrete:false, earth:false, reactor:false, civilworks:false, elecworks:false, supply:false},
   client: '',
@@ -49,6 +50,36 @@ let adminInfoCollapsed = false;   // معلومات الأدمن مفتوحة ل
 function maxSpecialDiscountOf(aq){
   if(!aq || aq.netAfterDiscount == null || aq.totalCost == null) return null;
   return Math.max(0, Math.floor((Number(aq.netAfterDiscount) - Number(aq.totalCost)) * 100) / 100);
+}
+/* حاسبة الري: الربح بعد الخصم الخاص ما يقلش عن 2% من سعر البيع قبل الضريبة (نفس حد السيرفر) */
+const MIN_MARGIN_PCT = 2;
+function maxPumpDiscountOf(aq){
+  if(!aq || aq.netAfterDiscount == null || aq.totalCost == null) return null;
+  return Math.max(0, Math.floor((Number(aq.netAfterDiscount) - Number(aq.totalCost) / (1 - MIN_MARGIN_PCT/100)) * 100) / 100);
+}
+function maxPumpPctOf(aq){
+  const cap = maxPumpDiscountOf(aq);
+  return cap == null || !(aq.netAfterDiscount > 0) ? null : Math.floor(cap / aq.netAfterDiscount * 10000) / 100;
+}
+function pumpPct(){ return state.discountMode === 'pct' ? (state.specialDiscountPct || 0) : 0; }
+function restoreDiscountPct(s){ state.specialDiscountPct = s.specialDiscountPct || 0; state.discountMode = state.specialDiscountPct > 0 ? 'pct' : 'amt'; }
+function enforcePumpFloor(aq, refreshAgain){
+  const cap = maxPumpDiscountOf(aq);
+  if(cap == null) return false;
+  let msg;
+  if(state.discountMode === 'pct'){
+    const max = maxPumpPctOf(aq);
+    if(!(pumpPct() > max + 0.001)) return false;
+    msg = `نسبة الخصم (${state.specialDiscountPct}%) أعلى من المسموح.\nتم تخفيضها إلى ${max}% — أقل ربح ${MIN_MARGIN_PCT}%.`;
+    state.specialDiscountPct = max;
+  } else {
+    if(!(state.specialDiscountAmt > cap + 0.005)) return false;
+    msg = `الخصم الخاص أعلى من المسموح.\nتم تخفيضه لأقصى خصم ${cap.toLocaleString('en-US')} ﷼ (قبل الضريبة) — أقل ربح ${MIN_MARGIN_PCT}%.`;
+    state.specialDiscountAmt = cap;
+  }
+  try{ alert(msg); }catch(_){}
+  if(typeof refreshAgain === 'function') refreshAgain();
+  return true;
 }
 function enforceDiscountFloor(aq, refreshAgain){
   const cap = maxSpecialDiscountOf(aq);
@@ -151,11 +182,11 @@ document.addEventListener('click', e=>{
 });
 function inputSig(o){
   const notes = (o === state) ? cleanNotes() : (o && o.itemNotes) || {};
-  return JSON.stringify([o.hp, o.panelIdx, o.structureType || 'FIXED', o.toggles || {}, o.specialDiscountAmt || 0, o.discountOverrideIdx == null ? null : o.discountOverrideIdx, notes, o.panelsPerStringAdjust || 0, o.stringsAdjust || 0, o.inverterPowerIncrease || 0, o === state ? upsizeRejected() : o.inverterAutoUpsize === false]);
+  return JSON.stringify([o.hp, o.panelIdx, o.structureType || 'FIXED', o.toggles || {}, o.specialDiscountAmt || 0, o.discountOverrideIdx == null ? null : o.discountOverrideIdx, notes, o.panelsPerStringAdjust || 0, o.stringsAdjust || 0, o.inverterPowerIncrease || 0, o === state ? upsizeRejected() : o.inverterAutoUpsize === false, o === state ? pumpPct() : (o.specialDiscountPct || 0)]);
 }
 function phoneTail(v){ return String(v||'').replace(/\D/g,'').slice(-9); }
 function currentQuoteKey(q){
-  return JSON.stringify([state.hp, state.panelIdx, state.structureType, state.toggles, state.specialDiscountAmt, state.discountOverrideIdx, state.client, state.clientPhone, Math.round(q.finalTotal), cleanNotes(), state.panelsPerStringAdjust || 0, state.stringsAdjust || 0, state.inverterPowerIncrease || 0, upsizeRejected()]);
+  return JSON.stringify([state.hp, state.panelIdx, state.structureType, state.toggles, state.specialDiscountAmt, state.discountOverrideIdx, state.client, state.clientPhone, Math.round(q.finalTotal), cleanNotes(), state.panelsPerStringAdjust || 0, state.stringsAdjust || 0, state.inverterPowerIncrease || 0, upsizeRejected(), pumpPct()]);
 }
 function qlDisplay(q){
   if(savedQuoteInfo && savedQuoteInfo.key === currentQuoteKey(q)){
@@ -194,6 +225,7 @@ async function saveLead(q){
     inverterPowerIncrease: state.inverterPowerIncrease || 0
   };
   if(upsizeRejected()) snapshot.inverterAutoUpsize = false;
+  if(pumpPct() > 0){ snapshot.specialDiscountPct = pumpPct(); snapshot.specialDiscountAmt = 0; }
   { const n = cleanNotes(); if(Object.keys(n).length) snapshot.itemNotes = n; }
   if(revisionParent && revisionParent.phone === phoneTail(state.clientPhone) && (revisionParent.explicit || revisionParent.hp === state.hp)){
     snapshot.revisionOf = revisionParent.ref;
@@ -331,6 +363,7 @@ function loadPrevLead(lead){
   state.structureType = s.structureType || 'FIXED';
   state.toggles = {...s.toggles};
   state.specialDiscountAmt = s.specialDiscountAmt || 0;
+  restoreDiscountPct(s);
   state.panelsPerStringAdjust = s.panelsPerStringAdjust || 0;
   state.stringsAdjust = s.stringsAdjust || 0;
   state.inverterPowerIncrease = s.inverterPowerIncrease || 0;
@@ -357,6 +390,7 @@ function applyCrmEditHandoff(){
   state.structureType = s.structureType || 'FIXED';
   state.toggles = {...s.toggles};
   state.specialDiscountAmt = s.specialDiscountAmt || 0;
+  restoreDiscountPct(s);
   state.panelsPerStringAdjust = s.panelsPerStringAdjust || 0;
   state.stringsAdjust = s.stringsAdjust || 0;
   state.inverterPowerIncrease = s.inverterPowerIncrease || 0;

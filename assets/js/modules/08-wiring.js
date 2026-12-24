@@ -551,11 +551,21 @@ function wire(){
       const el = document.getElementById('in_specialdiscount');
       if(!el) return;
       let v = +el.value || 0;
-      const cap = maxSpecialDiscountOf(adminFinancials);   // الحد الأدنى: السعر مينزلش عن التكلفة
-      if(cap != null && v > cap){ alert(`أقصى خصم خاص متاح ${cap.toLocaleString('en-US')} ﷼ (قبل الضريبة) — أكتر من كده السعر هيبقى أقل من التكلفة الفعلية.`); v = cap; el.value = cap; }
-      state.specialDiscountAmt = v;
+      if(state.discountMode === 'pct'){
+        v = Math.max(0, v);   // النسبة للخصم فقط — الزيادة من خانة المبلغ
+        const max = maxPumpPctOf(adminFinancials);
+        if(max != null && v > max){ alert(`أقصى نسبة خصم متاحة ${max}% — أقل ربح ${MIN_MARGIN_PCT}%.`); v = max; }
+        state.specialDiscountPct = v; state.specialDiscountAmt = 0; el.value = v;
+      } else {
+        const cap = maxPumpDiscountOf(adminFinancials);
+        if(cap != null && v > cap){ alert(`أقصى خصم خاص متاح ${cap.toLocaleString('en-US')} ﷼ (قبل الضريبة) — أقل ربح ${MIN_MARGIN_PCT}%.`); v = cap; el.value = cap; }
+        state.specialDiscountAmt = v;
+      }
       scheduleRefresh();
     };
+    document.querySelectorAll('input[name="discmode"]').forEach(x=>x.onchange=()=>{
+      state.discountMode = x.value; state.specialDiscountAmt = 0; state.specialDiscountPct = 0; scheduleRefresh(0);
+    });
     const specBtn = document.getElementById('specialdiscount_confirm');
     if(specBtn) specBtn.onclick = confirmSpecialDiscount;
     const specInput = document.getElementById('in_specialdiscount');

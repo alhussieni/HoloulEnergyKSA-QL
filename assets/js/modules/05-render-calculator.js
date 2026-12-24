@@ -79,12 +79,19 @@ function renderIrrigationCalc(){
           </select>` : '<button class="btn ghost small" id="unlockDiscount" type="button" style="margin-top:6px">فك القفل</button>'}
 
           ${discountUnlocked ? `
-          <label>خصم خاص <span style="color:var(--muted);font-weight:400">(مبلغ صريح بالريال، يُخصم من إجمالي الفاتورة قبل الضريبة — استخدم رقمًا سالبًا مثل ‎-1000 لزيادة السعر بدلاً من خصمه)</span></label>
+          <label>خصم خاص <span style="color:var(--muted);font-weight:400">(قبل الضريبة)</span></label>
+          <div style="display:flex;gap:16px;margin:2px 0 8px">
+            <label class="tgl"><input type="radio" name="discmode" value="amt" ${state.discountMode!=='pct'?'checked':''}> مبلغ (﷼)</label>
+            <label class="tgl"><input type="radio" name="discmode" value="pct" ${state.discountMode==='pct'?'checked':''}> نسبة (%)</label>
+          </div>
           <div style="display:flex;gap:8px">
-            <input type="number" id="in_specialdiscount" value="${state.specialDiscountAmt}" step="50" style="flex:1;min-width:0">
-            ${signBtn('in_specialdiscount')}
+            ${state.discountMode==='pct'
+              ? `<input type="number" id="in_specialdiscount" value="${state.specialDiscountPct}" min="0" step="0.5" style="flex:1;min-width:0">`
+              : `<input type="number" id="in_specialdiscount" value="${state.specialDiscountAmt}" step="50" style="flex:1;min-width:0">
+            ${signBtn('in_specialdiscount')}`}
             <button class="btn small" id="specialdiscount_confirm" type="button">تأكيد</button>
-          </div>` : ''}
+          </div>
+          <div class="note" style="font-size:11px;margin:4px 0 6px">${maxPumpDiscountOf(adminFinancials)!=null ? `أقصى خصم: ${maxPumpPctOf(adminFinancials)}% = ${maxPumpDiscountOf(adminFinancials).toLocaleString('en-US')} ﷼ (أقل ربح ${MIN_MARGIN_PCT}%). ` : ''}${state.discountMode==='pct' ? (state.specialDiscountPct>0 && !awaitingHp ? `قيمة الخصم: ${fmt(q.manualDiscountAmt)} ﷼` : '') : 'رقم سالب (مثل ‎-1000) = زيادة السعر.'}</div>` : ''}
         </details>
       </div>
 

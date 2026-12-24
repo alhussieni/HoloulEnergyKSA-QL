@@ -87,7 +87,10 @@ function panelMaxPerString(panel: any, electricalMax: number): number {
   return cap > 0 ? Math.min(electricalMax, cap) : electricalMax;
 }
 
-function computeQuote(D: any, inp: any) {
+// minMarginPct: أقل ربح (كنسبة من سعر البيع قبل الضريبة) لازم يفضل بعد الخصم الخاص.
+// العروض المحفوظة قبل القاعدة دي بيتعاد حسابها بـ 0 (حد التكلفة القديم) عشان أسعارها ما تتغيّرش.
+const MIN_MARGIN_PCT = 2;
+function computeQuote(D: any, inp: any, minMarginPct: number = MIN_MARGIN_PCT) {
   const panel = inp.panel, hp = inp.hp;
 
   // الحد الأقصى لعدد الألواح في السلسلة: الأصغر بين الحد الكهربائي (جهد السلسلة ÷ Vimp) والحد الفعلي
@@ -253,8 +256,10 @@ function computeQuote(D: any, inp: any) {
   const floorCost = items.reduce((s: number, it: any) => (it.on ? s + it.costBasis : s), 0);
   discountTotal = Math.min(discountTotal, Math.max(0, sellTotal - floorCost));
   const netAfterDiscount = sellTotal - discountTotal;
-  const maxManual = Math.max(0, Math.floor((netAfterDiscount - floorCost) * 100) / 100);
-  const requestedManual = inp.specialDiscountAmt || 0;
+  const maxManual = Math.max(0, Math.floor((netAfterDiscount - floorCost / (1 - minMarginPct / 100)) * 100) / 100);
+  // الخصم الخاص: نسبة من السعر بعد خصم الفئة (specialDiscountPct) أو مبلغ صريح (specialDiscountAmt)
+  const pct = Number(inp.specialDiscountPct) || 0;
+  const requestedManual = pct > 0 ? Math.round(netAfterDiscount * pct) / 100 : (inp.specialDiscountAmt || 0);
   const manualDiscountAmt = Math.min(maxManual, requestedManual);   // الرقم السالب (زيادة سعر) بيعدّي زي ما هو
   const manualDiscountCapped = requestedManual > maxManual + 0.005;
   const netAfterManual = netAfterDiscount - manualDiscountAmt;
@@ -455,7 +460,7 @@ function computeFinancialsFromSnapshot(D: any, snap: any): any | null {
     }
     if (snap.hp != null && snap.panelIdx != null) {
       const inp = resolveInput(D, { ...snap, discountTierIdx: snap.discountOverrideIdx ?? undefined });
-      return financialsFromQuote("pump", computeQuote(D, inp));
+      return financialsFromQuote("pump", computeQuote(D, inp, Number(snap.minMarginPct) || 0));
     }
   } catch (_e) { /* fail-open */ }
   return null;
@@ -1223,7 +1228,7 @@ Deno.serve(async (req: Request) => {
     const snapshotForCompute = { ...body.snapshot, discountTierIdx: body.snapshot?.discountOverrideIdx ?? undefined };
     try { inp = resolveInput(D, snapshotForCompute); } catch (e) { return json({ error: (e as Error).message }, 400); }
     try {
-      const q = computeQuote(D, inp);
+      const q = computeQuote(D, inp, Number(body.snapshot?.minMarginPct) || 0);
       return json({
         ok: true,
         finalTotal: q.finalTotal,
@@ -1528,6 +1533,7 @@ Deno.serve(async (req: Request) => {
         const qF = computeQuote(D, inpF);
         snapshotToSave = {
           ...s0,
+          minMarginPct: MIN_MARGIN_PCT,
           frozenItems: qF.items.filter((it: any) => it.on).map((it: any) => ({ label: it.label, sell: it.sell, qty: it.qty })),
           frozenTotal: qF.finalTotal,
           frozenAt: new Date().toISOString(),

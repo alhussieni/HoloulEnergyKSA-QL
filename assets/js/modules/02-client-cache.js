@@ -174,7 +174,8 @@ function buildEngineInput(){
     hp: state.hp,
     structureType: 'FIXED',
     discountTierIdx: discountUnlocked ? state.discountOverrideIdx : null,
-    specialDiscountAmt: state.specialDiscountAmt,
+    specialDiscountAmt: pumpPct() > 0 ? 0 : state.specialDiscountAmt,
+    ...(pumpPct() > 0 ? { specialDiscountPct: pumpPct() } : {}),
     panelsPerStringAdjust: state.panelsPerStringAdjust,
     stringsAdjust: state.stringsAdjust,
     inverterPowerIncrease: state.inverterPowerIncrease,
@@ -203,7 +204,7 @@ async function refreshQuote(){
     cachedPanelOptions = data.panelOptions;
     cachedBomItemImages = data.bomItemImages || cachedBomItemImages;
     adminFinancials = adminData ? adminData.quote : null;
-    enforceDiscountFloor(adminFinancials, ()=>scheduleRefresh(0));   // لو الخصم الخاص أقل من التكلفة بيتخفّض ويتعاد الحساب
+    enforcePumpFloor(adminFinancials, ()=>scheduleRefresh(0));   // لو الخصم الخاص أقل من التكلفة بيتخفّض ويتعاد الحساب
     let needsRetry = false;
     if(!mainDefaultsApplied){
       mainDefaultsApplied = true;
