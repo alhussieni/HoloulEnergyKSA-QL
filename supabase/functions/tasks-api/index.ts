@@ -14,6 +14,9 @@
 //   tasks-list-mine | tasks-list-all | tasks-create | tasks-update | tasks-set-status
 //   tasks-reassign | tasks-delete | tasks-stats | tasks-assignable-users
 //   tasks-performance | tasks-unassigned-customers | tasks-customers-by-rep | tasks-assign-customers | tasks-distribute-customers
+//   سجل المكالمات: tasks-call-search | tasks-call-log | tasks-call-list | tasks-call-customer | tasks-call-update | tasks-call-delete
+//     المكالمات نفسها في crm_interactions (interaction_type='call') — نفس سجل ملف العميل. مكالمات الصفقات (activities) بتتقرا للعرض فقط.
+//     كل موظف يشوف مكالماته، والأدمن/المدير (tasks.view_all) يشوفوا الكل. التعديل لصاحب المكالمة في نفس اليوم، والحذف للأدمن.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -169,6 +172,76 @@ async function getTask(id: number) {
 const withFlags = (rows: any[]) => { const now = Date.now(); return rows.map((t) => ({ ...t, overdue: isOverdue(t, now) })); };
 
 const TASK_SELECT = "*, customers(id, name, phone)";
+
+// ---------- سجل المكالمات ----------
+const CALL_RESULTS = ["رد", "لم يرد", "مشغول", "طلب إعادة الاتصال"];
+const ANSWERED = ["رد", "طلب إعادة الاتصال"]; // العميل رد على المكالمة
+const RIYADH_MS = 3 * 3600000;
+const riyadhDay = (v: string | number | Date = Date.now()): string => new Date(new Date(v).getTime() + RIYADH_MS).toISOString().slice(0, 10);
+// لازم يفضل مطابق لـ phoneKey في crm-api و compute-quote
+function phoneKey(raw: string) {
+  let digits = (raw || "").replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/\D/g, "");
+  if (digits.startsWith("00966")) digits = digits.slice(5);
+  else if (digits.startsWith("966") && digits.length > 9) digits = digits.slice(3);
+  if (digits.length === 9) digits = "0" + digits;
+  return digits;
+}
+const CALL_CUST = "id, name, phone, assigned_rep, assigned_to, merged_into_id";
+
+async function staffNames(): Promise<Record<string, string>> {
+  const m: Record<string, string> = { admin: "الأدمن" };
+  const reps = must(await supabase.from("reps").select("username, display_name")) as any[];
+  const staff = must(await supabase.from("staff_accounts").select("username, display_name")) as any[];
+  for (const u of [...staff, ...reps]) m[u.username] = u.display_name || u.username;
+  return m;
+}
+// العميل الأساسي (لو متدمج في عميل تاني)
+async function primaryCustomer(id: number): Promise<any | null> {
+  let cur: number | null = id;
+  for (let i = 0; i < 5 && cur; i++) {
+    const c = must(await supabase.from("customers").select(CALL_CUST).eq("id", cur).maybeSingle()) as any;
+    if (!c || !c.merged_into_id) return c;
+    cur = c.merged_into_id;
+  }
+  return null;
+}
+async function customerByPhone(phone: string): Promise<any | null> {
+  const c = must(await supabase.from("customers").select(CALL_CUST).eq("phone", phone).limit(1).maybeSingle()) as any;
+  if (c) return primaryCustomer(c.id);
+  const extra = must(await supabase.from("customer_phones").select("customer_id").eq("phone", phone).limit(1).maybeSingle()) as any;
+  return extra ? primaryCustomer(extra.customer_id) : null;
+}
+function callRow(w: Who, r: any, source: "log" | "deal", names: Record<string, string>) {
+  const by = r.rep_username || "";
+  return {
+    id: r.id, source, at: r.created_at, by, byName: names[by] || by || "—",
+    customerId: r.customer_id, customer: r.customers ? { id: r.customers.id, name: r.customers.name, phone: r.customers.phone } : null,
+    result: (source === "log" ? r.outcome : r.result) || "", note: (source === "log" ? r.note : r.description) || "",
+    canEdit: source === "log" && (isAdmin(w) || (by === w.username && riyadhDay(r.created_at) === riyadhDay())),
+    canDelete: source === "log" && isAdmin(w),
+  };
+}
+async function fetchCalls(w: Who, filter: (q: any) => any, limit: number) {
+  const names = await staffNames();
+  const log = must(await filter(supabase.from("crm_interactions")
+    .select("id, customer_id, rep_username, note, outcome, created_at, customers(id, name, phone)")
+    .eq("interaction_type", "call")).order("created_at", { ascending: false }).limit(limit)) as any[];
+  const deal = must(await filter(supabase.from("activities")
+    .select("id, customer_id, rep_username, description, result, created_at, customers(id, name, phone)")
+    .eq("activity_type", "call")).order("created_at", { ascending: false }).limit(limit)) as any[];
+  return [...log.map((r) => callRow(w, r, "log", names)), ...deal.map((r) => callRow(w, r, "deal", names))]
+    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+}
+function callSummary(calls: any[]) {
+  const by: Record<string, { name: string; total: number; answered: number }> = {};
+  let answered = 0;
+  for (const c of calls) {
+    const u = (by[c.by] ||= { name: c.byName, total: 0, answered: 0 });
+    u.total++;
+    if (ANSWERED.includes(c.result)) { u.answered++; answered++; }
+  }
+  return { total: calls.length, answered, lastAt: calls[0]?.at ?? null, byUser: Object.values(by).sort((a, b) => b.total - a.total) };
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
@@ -432,6 +505,123 @@ Deno.serve(async (req: Request) => {
         p_follow_up: dateOnly(body.followUp), p_note: str(body.note, 1000), p_create_task: body.createTask !== false,
       })) as Record<string, number>;
       return json({ ok: true, perRep: r, assigned: Object.values(r).reduce((s, n) => s + n, 0) });
+    }
+
+    // ================= سجل المكالمات =================
+    if (typeof a === "string" && a.startsWith("tasks-call-") && !hasOwnTasks(w)) deny("سجل المكالمات غير متاح لحسابك");
+
+    // بحث في كل العملاء (بيرجّع اسم المندوب المسؤول) — 10 نتائج بحد أقصى
+    if (a === "tasks-call-search") {
+      const term = String(body.q ?? "").replace(/[,()%*\\"]/g, " ").trim().slice(0, 60);
+      const isPhone = /^[\d٠-٩+\s-]+$/.test(term);
+      const digits = isPhone ? phoneKey(term).replace(/^(00966|966)/, "") : "";
+      if (isPhone ? digits.length < 4 : term.length < 2) return json({ ok: true, customers: [] });
+      const like = isPhone ? digits : term;
+      const hits = must(await supabase.from("customers").select(CALL_CUST)
+        .or(isPhone ? `phone.ilike.%${like}%` : `name.ilike.%${like}%`).order("updated_at", { ascending: false }).limit(20)) as any[];
+      if (isPhone) {
+        const extra = must(await supabase.from("customer_phones").select("customer_id").ilike("phone", `%${like}%`).limit(10)) as any[];
+        if (extra.length) hits.push(...must(await supabase.from("customers").select(CALL_CUST).in("id", extra.map((e) => e.customer_id))) as any[]);
+      }
+      const out = new Map<number, any>();
+      for (let c of hits) {
+        if (c.merged_into_id) c = await primaryCustomer(c.id);
+        if (c && !out.has(c.id) && out.size < 10) out.set(c.id, { id: c.id, name: c.name, phone: c.phone, owner: c.assigned_rep || null, mine: w.kind === "rep" && c.assigned_to === w.username });
+      }
+      return json({ ok: true, customers: [...out.values()] });
+    }
+
+    if (a === "tasks-call-log") {
+      const result = oneOf(body.result, CALL_RESULTS, "", "نتيجة المكالمة"); if (!result) bad("اختر نتيجة المكالمة");
+      const note = str(body.note, 2000);
+      const followUp = dateOnly(body.followUp);
+      if (followUp && followUp < riyadhDay()) bad("تاريخ المتابعة فات");
+      let c: any = null, created = false;
+      if (body.customerId) {
+        c = await primaryCustomer(intId(body.customerId, "العميل"));
+        if (!c) bad("العميل غير موجود");
+      } else {
+        const phone = phoneKey(String(body.newCustomer?.phone ?? ""));
+        if (phone.length < 9 || phone.length > 15) bad("رقم الجوال غير صحيح");
+        c = await customerByPhone(phone);
+        if (!c) {
+          const name = str(body.newCustomer?.name, 120); if (!name) bad("اكتب اسم العميل");
+          c = must(await supabase.from("customers").insert({ name, phone, rep_username: w.kind === "rep" ? w.username : null, quotes_count: 0 }).select(CALL_CUST).maybeSingle());
+          created = true;
+        }
+      }
+      const call = must(await supabase.from("crm_interactions").insert({
+        customer_id: c.id, rep_username: w.username, interaction_type: "call", note, outcome: result,
+      }).select("id, created_at").maybeSingle()) as any;
+
+      const nowIso = new Date().toISOString();
+      const upd: Record<string, unknown> = { last_contact_at: nowIso, updated_at: nowIso };
+      let taskCreated = false;
+      if (followUp) {
+        // مندوب ما يغيّرش موعد متابعة عميل مندوب تاني — بتتعمل له مهمة هو بس
+        if (canViewAll(w) || !c.assigned_to || (w.kind === "rep" && c.assigned_to === w.username)) upd.next_follow_up_date = followUp;
+        // الأدمن ملوش مهام شخصية: المهمة بتروح لمندوب العميل لو موجود
+        const to = meAsAssignee(w) || (c.assigned_to ? { username: c.assigned_to as string, kind: "rep" as const } : null);
+        if (to) {
+          must(await supabase.from("tasks").insert({
+            title: `متابعة مكالمة: ${c.name || c.phone}`.slice(0, 200), description: note, task_type: "follow_up", priority: "normal", status: "open",
+            assignee_username: to.username, assignee_kind: to.kind, assigned_by: actorName(w), customer_id: c.id,
+            due_at: new Date(`${followUp}T09:00:00+03:00`).toISOString(),
+          }));
+          taskCreated = true;
+        }
+      }
+      must(await supabase.from("customers").update(upd).eq("id", c.id));
+      return json({ ok: true, callId: call.id, customer: { id: c.id, name: c.name, phone: c.phone }, created, taskCreated });
+    }
+
+    // سجل يوم معين (بتوقيت الرياض)
+    if (a === "tasks-call-list") {
+      const day = dateOnly(body.date) || riyadhDay();
+      const from = new Date(`${day}T00:00:00+03:00`);
+      if (isNaN(from.getTime())) bad("التاريخ غير صالح");
+      const to = new Date(from.getTime() + 86400000);
+      const all = canViewAll(w);
+      const who = all ? String(body.user ?? "").trim() : w.username;
+      const calls = await fetchCalls(w, (q) => {
+        q = q.gte("created_at", from.toISOString()).lt("created_at", to.toISOString());
+        return who ? q.eq("rep_username", who) : q;
+      }, 1000);
+      let users: { username: string; name: string }[] = [];
+      if (all) {
+        const list = must(await supabase.from("assignable_users").select("username, display_name")) as any[];
+        users = [{ username: "admin", name: "الأدمن" }, ...list.map((u) => ({ username: u.username, name: u.display_name }))];
+      }
+      return json({ ok: true, date: day, calls, summary: callSummary(calls), users, canViewAll: all });
+    }
+
+    // مكالمات عميل واحد (لملف العميل): صاحب العميل والأدمن/المدير يشوفوا الكل، غيرهم مكالماته بس
+    if (a === "tasks-call-customer") {
+      const c = await primaryCustomer(intId(body.customerId, "العميل"));
+      if (!c) bad("العميل غير موجود");
+      const all = canViewAll(w) || (w.kind === "rep" && c.assigned_to === w.username);
+      const calls = await fetchCalls(w, (q) => {
+        q = q.eq("customer_id", c.id);
+        return all ? q : q.eq("rep_username", w.username);
+      }, 500);
+      return json({ ok: true, calls, summary: callSummary(calls) });
+    }
+
+    if (a === "tasks-call-update" || a === "tasks-call-delete") {
+      const id = intId(body.callId, "المكالمة");
+      const r = must(await supabase.from("crm_interactions").select("*").eq("id", id).eq("interaction_type", "call").maybeSingle()) as any;
+      if (!r) bad("المكالمة غير موجودة");
+      if (a === "tasks-call-delete") {
+        if (!isAdmin(w)) deny("حذف المكالمات للأدمن فقط");
+        must(await supabase.from("crm_interactions").delete().eq("id", id));
+        await logAudit(w, "delete", "call", id, null, { customer_id: r.customer_id, rep: r.rep_username, note: r.note, outcome: r.outcome, at: r.created_at }, null);
+        return json({ ok: true });
+      }
+      if (!isAdmin(w) && !(r.rep_username === w.username && riyadhDay(r.created_at) === riyadhDay())) deny("التعديل لصاحب المكالمة وفي نفس اليوم فقط");
+      const note = str(body.note, 2000);
+      must(await supabase.from("crm_interactions").update({ note }).eq("id", id));
+      await logAudit(w, "update", "call", id, null, { note: r.note }, { note });
+      return json({ ok: true });
     }
 
     return json({ error: "unknown_action" }, 400);

@@ -507,6 +507,8 @@ body.printing-cert #certPrintArea{display:block!important;}
 .tkViewTg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:#fff;}
 .tkViewTg button{border:0;background:transparent;padding:8px 18px;font:inherit;font-weight:700;cursor:pointer;color:var(--muted);}
 .tkViewTg button.on{background:var(--night);color:#fff;}
+.tkResBtns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+@media (max-width:520px){.tkViewTg button{padding:8px 10px;font-size:12.5px;}}
 .tkProg{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:14px;}
 .tkProg .row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px;font-weight:800;color:var(--night);}
 .tkProg .row small{font-weight:600;color:var(--muted);}
@@ -1194,7 +1196,7 @@ const tkSameDay = (v) => { if(!v) return false; const a = new Date(v), b = new D
 const tkWaLink = (ph) => { let d = String(ph||'').replace(/\D/g,''); if(d.startsWith('00')) d = d.slice(2); if(d.startsWith('0')) d = '966' + d.slice(1); else if(d.length===9 && d.startsWith('5')) d = '966' + d; return d ? 'https://wa.me/' + d : ''; };
 const tkTimeOnly = (v) => { try{ return new Date(v).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
 function tkViewToggle(view){
-  return '<div class="tkViewTg"><button type="button" data-tk-view="focus" class="'+(view==='focus'?'on':'')+'">🎯 مهام اليوم</button><button type="button" data-tk-view="all" class="'+(view==='all'?'on':'')+'">📋 كل المهام</button></div>';
+  return '<div class="tkViewTg"><button type="button" data-tk-view="focus" class="'+(view==='focus'?'on':'')+'">🎯 مهام اليوم</button><button type="button" data-tk-view="all" class="'+(view==='all'?'on':'')+'">📋 كل المهام</button><button type="button" data-tk-view="calls" class="'+(view==='calls'?'on':'')+'">📞 سجل المكالمات</button></div>';
 }
 function tkBindView(box, reload){
   box.querySelectorAll('[data-tk-view]').forEach(b => b.onclick = () => { box.dataset.view = b.dataset.tkView; reload(); });
@@ -1366,6 +1368,7 @@ async function tkTaskForm(o, reload){
 
 /* ---------- مهامي (مندوب / موظف) ---------- */
 async function tkRenderMine(box){
+  if(box.dataset.view === 'calls') return tkRenderCalls(box, () => tkRenderMine(box));
   box.innerHTML = '<div class="loadingNote">بيحمّل...</div>';
   const st = box.dataset.st || 'active';
   const view = box.dataset.view || 'focus';
@@ -1388,6 +1391,7 @@ async function tkRenderMine(box){
 
 /* ---------- لوحة الفريق (أدمن / مدير) ---------- */
 async function tkRenderTeam(box){
+  if(box.dataset.view === 'calls' && !TK.presetAssignee) return tkRenderCalls(box, () => tkRenderTeam(box));
   box.innerHTML = '<div class="loadingNote">بيحمّل...</div>';
   const f = Object.assign({status:'active', assignee:TK.presetAssignee||'', priority:'', overdue:false}, box._f || {});
   TK.presetAssignee = '';
@@ -1416,6 +1420,151 @@ async function tkRenderTeam(box){
     tkBindTable(L, d.tasks||[], reload);
     tkBindView(box, reload);
   }catch(e){ box.innerHTML = '<div class="card"><div class="emptyNote">'+escapeHtml(e.message)+'</div></div>'; }
+}
+
+/* ---------- سجل المكالمات ---------- */
+const TK_CALL_RESULTS = ['رد','لم يرد','مشغول','طلب إعادة الاتصال'];
+const tkToday = () => new Date(Date.now() + 3*3600000).toISOString().slice(0,10); // بتوقيت الرياض
+const tkTel = (ph) => String(ph||'').replace(/[^\d+]/g,'');
+function tkResultTag(r){ return r ? tkTag(r, r==='رد'?'good':(r==='لم يرد'?'bad':'warn')) : ''; }
+
+/* فورم تسجيل مكالمة داخل el. preset = عميل محدد (من ملف العميل) */
+function tkCallForm(el, preset, onSaved){
+  let sel = preset || null, result = '', timer = null, seq = 0;
+  el.innerHTML = '<div data-cl-pick><label>العميل (ابحث بالاسم أو الجوال)</label><input type="text" data-cl-q autocomplete="off" placeholder="مثال: أبو محمد أو 05xxxxxxxx"><div data-cl-res></div></div>'
+    + '<div data-cl-new style="display:none"><div class="grid2"><div><label>اسم العميل الجديد</label><input type="text" data-cl-name></div><div><label>رقم الجوال</label><input type="tel" data-cl-phone></div></div></div>'
+    + '<div data-cl-sel style="display:none" class="intRow"></div>'
+    + '<label>نتيجة المكالمة</label><div class="tkResBtns">'+TK_CALL_RESULTS.map(r=>'<button type="button" class="btn ghost small" data-cl-result="'+r+'">'+r+'</button>').join('')+'</div>'
+    + '<div class="grid2"><div><label>ملاحظة</label><input type="text" data-cl-note placeholder="اتكلمتوا في إيه؟"></div><div><label>تاريخ متابعة (اختياري — بيتعمل مهمة)</label><input type="date" data-cl-follow min="'+tkToday()+'"></div></div>'
+    + '<div style="margin-top:10px;"><button type="button" class="btn teal" data-cl-save>💾 سجّل المكالمة</button></div>';
+  const $ = (s) => el.querySelector(s);
+  const showSel = () => {
+    $('[data-cl-pick]').style.display = sel ? 'none' : '';
+    $('[data-cl-new]').style.display = 'none';
+    const box = $('[data-cl-sel]');
+    box.style.display = sel ? '' : 'none';
+    if(!sel) return;
+    box.innerHTML = '<div class="top"><span><b>'+escapeHtml(sel.name||'بدون اسم')+'</b> · <span dir="ltr">'+escapeHtml(sel.phone||'')+'</span>'+(sel.owner?' · المندوب: '+escapeHtml(sel.owner):'')+'</span>'+(preset?'':'<a href="#" data-cl-change>تغيير</a>')+'</div>'
+      + (tkTel(sel.phone) ? '<a class="btn ghost small" href="tel:'+escapeHtml(tkTel(sel.phone))+'">📞 اتصل</a>' : '');
+    const ch = box.querySelector('[data-cl-change]'); if(ch) ch.onclick = (e) => { e.preventDefault(); sel = null; showSel(); $('[data-cl-q]').focus(); };
+  };
+  const addNew = () => {
+    const q = $('[data-cl-q]').value.trim(), isPhone = /^[\d٠-٩+\s-]+$/.test(q);
+    $('[data-cl-res]').innerHTML = '';
+    $('[data-cl-new]').style.display = '';
+    $('[data-cl-phone]').value = isPhone ? q : '';
+    $('[data-cl-name]').value = isPhone ? '' : q;
+    $(isPhone ? '[data-cl-name]' : '[data-cl-phone]').focus();
+  };
+  $('[data-cl-q]').oninput = () => {
+    clearTimeout(timer);
+    $('[data-cl-new]').style.display = 'none';
+    const q = $('[data-cl-q]').value.trim(), my = ++seq;
+    if(q.length < 2){ $('[data-cl-res]').innerHTML = ''; return; }
+    timer = setTimeout(async () => {
+      try{
+        const d = await crmApi('tasks-call-search', {q});
+        if(my !== seq) return;
+        const list = d.customers || [];
+        $('[data-cl-res]').innerHTML = list.map((c,i)=>'<div class="followRow" data-cl-i="'+i+'"><span><b>'+escapeHtml(c.name||'بدون اسم')+'</b> · <span dir="ltr">'+escapeHtml(c.phone||'')+'</span></span><span class="emptyNote">'+escapeHtml(c.owner||'غير معيّن')+'</span></div>').join('')
+          + '<div class="followRow" data-cl-add>➕ '+(list.length?'مش في القائمة؟ ':'مفيش نتيجة — ')+'سجّله كعميل جديد</div>';
+        $('[data-cl-res]').querySelectorAll('[data-cl-i]').forEach(r => r.onclick = () => { sel = list[Number(r.dataset.clI)]; $('[data-cl-res]').innerHTML = ''; showSel(); });
+        $('[data-cl-res] [data-cl-add]').onclick = addNew;
+      }catch(e){ toast(e.message); }
+    }, 350);
+  };
+  el.querySelectorAll('[data-cl-result]').forEach(b => b.onclick = () => {
+    result = b.dataset.clResult;
+    el.querySelectorAll('[data-cl-result]').forEach(x => x.className = 'btn small ' + (x===b ? 'teal' : 'ghost'));
+  });
+  $('[data-cl-save]').onclick = async () => {
+    const p = {result, note:$('[data-cl-note]').value.trim(), followUp:$('[data-cl-follow]').value};
+    if(sel) p.customerId = sel.id;
+    else if($('[data-cl-new]').style.display !== 'none') p.newCustomer = {name:$('[data-cl-name]').value.trim(), phone:$('[data-cl-phone]').value.trim()};
+    else { toast('اختار العميل الأول'); return; }
+    if(!result){ toast('اختار نتيجة المكالمة'); return; }
+    const btn = $('[data-cl-save]'); btn.disabled = true;
+    try{
+      const d = await crmApi('tasks-call-log', p);
+      toast('اتسجلت المكالمة ✅' + (d.created?' · اتضاف عميل جديد':'') + (d.taskCreated?' · اتعملت مهمة متابعة':''));
+      onSaved(d);
+    }catch(e){ toast(e.message); btn.disabled = false; }
+  };
+  showSel();
+}
+
+/* صف مكالمة (في السجل اليومي وملف العميل) */
+function tkCallRow(c, o){
+  const who = o.showCustomer ? (c.customer ? (o.noLinks ? '<b>'+escapeHtml(c.customer.name||c.customer.phone||'')+'</b>' : '<a href="#" data-cl-cust="'+c.customer.id+'"><b>'+escapeHtml(c.customer.name||c.customer.phone||('#'+c.customer.id))+'</b></a>') + ' <span class="emptyNote" dir="ltr">'+escapeHtml(c.customer.phone||'')+'</span> · ' : '— · ') : '';
+  const when = o.timeOnly ? tkTimeOnly(c.at) : tkFmtDt(c.at);
+  return '<div class="intRow"><div class="top"><span>'+who+escapeHtml(c.byName)+(c.source==='deal'?' · من الصفقة':'')+'</span><span>'+escapeHtml(when)+'</span></div>'
+    + tkResultTag(c.result) + (c.note ? ' <span>'+escapeHtml(c.note)+'</span>' : '')
+    + (c.canEdit ? ' <button type="button" class="btn ghost small" data-cl-edit="'+c.id+'">✏️</button>' : '')
+    + (c.canDelete ? ' <button type="button" class="btn ghost small" data-cl-del="'+c.id+'">🗑</button>' : '')
+    + '</div>';
+}
+function tkBindCalls(el, calls, reload){
+  const find = (id) => calls.find(c => c.source==='log' && String(c.id)===id);
+  el.querySelectorAll('[data-cl-cust]').forEach(a => a.onclick = (e) => { e.preventDefault(); if(typeof openCustomer === 'function') openCustomer(Number(a.dataset.clCust)); });
+  el.querySelectorAll('[data-cl-edit]').forEach(b => b.onclick = async () => {
+    const c = find(b.dataset.clEdit); if(!c) return;
+    const note = prompt('ملاحظة المكالمة:', c.note); if(note === null) return;
+    try{ await crmApi('tasks-call-update', {callId:c.id, note}); toast('اتعدلت الملاحظة'); reload(); }catch(e){ toast(e.message); }
+  });
+  el.querySelectorAll('[data-cl-del]').forEach(b => b.onclick = async () => {
+    if(!confirm('حذف المكالمة دي من السجل؟')) return;
+    try{ await crmApi('tasks-call-delete', {callId:Number(b.dataset.clDel)}); toast('اتحذفت'); reload(); }catch(e){ toast(e.message); }
+  });
+}
+const tkCallTotals = (s) => (s.total||0)+' مكالمة · '+(s.answered||0)+' تم الرد';
+
+async function tkRenderCalls(box, back){
+  const date = box.dataset.callDate || tkToday(), user = box.dataset.callUser || '';
+  const reload = () => tkRenderCalls(box, back);
+  box.innerHTML = '<div class="filterBar">'+tkViewToggle('calls')+'</div>'
+    + '<div class="card"><h3 style="margin-top:0;">📞 تسجيل مكالمة</h3><div data-cl-form></div></div>'
+    + '<div class="card"><div class="filterBar"><input type="date" data-cl-date value="'+date+'" max="'+tkToday()+'" style="width:auto;"><select data-cl-user style="width:auto;display:none"></select><b data-cl-sum></b></div><div data-cl-list><div class="loadingNote">بيحمّل...</div></div></div>';
+  tkBindView(box, back);
+  tkCallForm(box.querySelector('[data-cl-form]'), null, () => { box.dataset.callDate = ''; reload(); });
+  box.querySelector('[data-cl-date]').onchange = (e) => { box.dataset.callDate = e.target.value === tkToday() ? '' : e.target.value; loadList(); };
+  const loadList = async () => {
+    const L = box.querySelector('[data-cl-list]');
+    try{
+      const d = await crmApi('tasks-call-list', {date: box.dataset.callDate || tkToday(), user: box.dataset.callUser || ''});
+      const us = box.querySelector('[data-cl-user]');
+      if(d.canViewAll){
+        us.style.display = '';
+        us.innerHTML = '<option value="">كل الموظفين</option>' + (d.users||[]).map(u=>'<option value="'+escapeHtml(u.username)+'">'+escapeHtml(u.name)+'</option>').join('');
+        us.value = box.dataset.callUser || '';
+        us.onchange = () => { box.dataset.callUser = us.value; loadList(); };
+      }
+      const s = d.summary || {}, per = (s.byUser||[]);
+      box.querySelector('[data-cl-sum]').textContent = tkCallTotals(s) + (d.canViewAll && per.length > 1 ? ' — ' + per.map(u=>u.name+': '+u.total).join('، ') : '');
+      L.innerHTML = (d.calls||[]).length ? d.calls.map(c=>tkCallRow(c, {showCustomer:true, timeOnly:true, noLinks: SESSION.role==='staff'})).join('') : '<div class="emptyNote">مفيش مكالمات مسجلة في اليوم ده.</div>';
+      tkBindCalls(L, d.calls||[], loadList);
+    }catch(e){ L.innerHTML = '<div class="emptyNote">'+escapeHtml(e.message)+'</div>'; }
+  };
+  return loadList();
+}
+
+/* قسم المكالمات في ملف العميل */
+async function tkCustomerCalls(el, c){
+  const reload = () => tkCustomerCalls(el, c);
+  try{
+    const d = await crmApi('tasks-call-customer', {customerId:c.id});
+    if(!el.isConnected) return;
+    const s = d.summary || {}, calls = d.calls || [];
+    el.innerHTML = '<h4>📞 سجل المكالمات ('+tkCallTotals(s)+')</h4>'
+      + (s.lastAt ? '<div class="emptyNote" style="margin-bottom:8px;">آخر مكالمة: '+escapeHtml(tkFmtDt(s.lastAt))+' — '+(s.byUser||[]).map(u=>escapeHtml(u.name)+': '+u.total+' ('+u.answered+' رد)').join('، ')+'</div>' : '')
+      + '<button type="button" class="btn ghost small" data-cl-open>➕ سجّل مكالمة</button><div data-cl-form style="display:none;margin:10px 0;"></div>'
+      + '<div data-cl-list style="margin-top:10px;">'+(calls.length ? calls.map(x=>tkCallRow(x, {})).join('') : '<div class="emptyNote">لسه مفيش مكالمات مسجلة</div>')+'</div>';
+    el.querySelector('[data-cl-open]').onclick = (e) => {
+      e.target.style.display = 'none';
+      const f = el.querySelector('[data-cl-form]'); f.style.display = '';
+      tkCallForm(f, {id:c.id, name:c.name, phone:c.phone}, () => openCustomer(c.id));
+    };
+    tkBindCalls(el, calls, reload);
+  }catch(e){ if(el.isConnected) el.innerHTML = '<h4>📞 سجل المكالمات</h4><div class="emptyNote">'+escapeHtml(e.message)+'</div>'; }
 }
 
 /* ---------- توزيع العملاء على المناديب (أدمن / sales.reassign) ---------- */
@@ -3604,7 +3753,7 @@ async function loadDashTasks(){
   const team = tkIsAdmin() || tkCan('tasks.view_all');
   document.getElementById('dashTasksTitle').textContent = team ? '✅ مهام الفريق النشطة' : '✅ مهامي اليوم';
   const allBtn = document.getElementById('dashTasksAll');
-  allBtn.onclick = () => { const tb = document.querySelector('#tabsNav button[data-tab="tasks"]'); if(tb) tb.click(); };
+  allBtn.onclick = () => { document.getElementById('tasksBox').dataset.view = ''; const tb = document.querySelector('#tabsNav button[data-tab="tasks"]'); if(tb) tb.click(); };
   try{
     if(team) await tkLoadUsers().catch(()=>{});
     const d = await crmApi(team ? 'tasks-list-all' : 'tasks-list-mine', team ? {status:'active'} : {status:'active'});
@@ -4622,6 +4771,8 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
         : '<div class="emptyNote">لسه ملوش عروض مسجلة بالرقم ده</div>'}
     </div>
 
+    <div class="section" id="custCalls"><h4>📞 سجل المكالمات</h4><div class="loadingNote">بيحمّل...</div></div>
+
     <div class="section">
       <h4>سجل المتابعات والتواصل (${interactions.length})</h4>
       ${hasOpps ? `
@@ -4644,6 +4795,7 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
     </div>
   `;
   m.querySelector('[data-close]').addEventListener('click', closeCustomer);
+  tkCustomerCalls(m.querySelector('#custCalls'), c);
   m.querySelector('#custNewQuoteBtn').addEventListener('click', ()=>newQuoteForCustomer(c, opportunities));
   m.querySelector('#custInvoiceBtn').addEventListener('click', ()=>{
     openInvoiceModal({ customer: c });
