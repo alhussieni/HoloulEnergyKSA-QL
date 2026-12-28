@@ -507,6 +507,33 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, perRep: r, assigned: Object.values(r).reduce((s, n) => s + n, 0) });
     }
 
+    // ================= المنطقة / المدينة / التقسيم الأصغر =================
+    // (هنا عشان crm-api المنشورة ما بتقبلش district ولا بترجّع مدينة المزرعة في القائمة)
+    if (a === "tasks-geo-districts") {
+      const map: Record<string, string[]> = {};
+      for (const table of ["customers", "sites"]) {
+        const rows = must(await supabase.from(table).select("city, district").not("district", "is", null).limit(5000)) as any[];
+        for (const r of rows) if (r.city && r.district && !(map[r.city] ||= []).includes(r.district)) map[r.city].push(r.district);
+      }
+      return json({ ok: true, districts: map });
+    }
+    if (a === "tasks-geo-get" || a === "tasks-geo-set") {
+      const table = body.siteId ? "sites" : "customers";
+      const id = intId(body.siteId || body.customerId, table === "sites" ? "المزرعة" : "العميل");
+      const row = must(await supabase.from(table).select("*").eq("id", id).maybeSingle()) as any;
+      if (!row) bad(table === "sites" ? "المزرعة غير موجودة" : "العميل غير موجود");
+      // نفس نطاق تعديل العميل: الأدمن، أو مندوب العميل
+      const ownerId = table === "sites" ? row.customer_id : row.id;
+      const owner = must(await supabase.from("customers").select("assigned_to").eq("id", ownerId).maybeSingle()) as any;
+      if (!(isAdmin(w) || (w.kind === "rep" && owner?.assigned_to === w.username))) deny("غير مصرّح بتعديل بيانات العميل ده");
+      if (a === "tasks-geo-set") {
+        const upd = { region: str(body.region, 60), city: str(body.city, 60), district: str(body.district, 60), updated_at: new Date().toISOString() };
+        must(await supabase.from(table).update(upd).eq("id", id));
+        Object.assign(row, upd);
+      }
+      return json({ ok: true, region: row.region ?? null, city: row.city ?? null, district: row.district ?? null });
+    }
+
     // ================= سجل المكالمات =================
     if (typeof a === "string" && a.startsWith("tasks-call-") && !hasOwnTasks(w)) deny("سجل المكالمات غير متاح لحسابك");
 

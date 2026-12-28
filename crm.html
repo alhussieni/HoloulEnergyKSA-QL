@@ -535,6 +535,7 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f
 </style>
 <script src="assets/js/holoul-auth.js"></script>
 <script src="assets/js/holoul-offline.js"></script>
+<script src="assets/js/sa-geo.js?v=20261228"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#155E85">
 </head>
@@ -881,7 +882,7 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f
     <div class="mhead"><h2>إضافة عميل جديد</h2><button class="closeX" data-close-new>×</button></div>
     <label>الاسم</label><input type="text" id="newName">
     <label>رقم الهاتف / واتساب</label><input type="text" id="newPhone" required>
-    <label>المدينة</label><input type="text" id="newCity">
+    <div id="newGeo"></div>
     <label>المندوب المسؤول</label><input type="text" id="newRep">
     <div class="errMsg" id="newErr"></div>
     <div class="saveBar"><div></div><div class="right"><button class="btn" id="newSaveBtn">حفظ</button></div></div>
@@ -4619,11 +4620,10 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
       <div><label>رقم الهاتف</label><input type="text" id="f_phone" value="${c.phone||''}"></div>
       <div><label>نوع العميل</label><select id="f_ctype">${optHtml(SETTINGS.customerTypes, c.customer_type==='فرد'?'individual':c.customer_type)}</select></div>
       <div><label>التصنيف</label><select id="f_classif">${optHtml(SETTINGS.classifications, c.classification)}</select></div>
-      <div><label>المدينة</label><input type="text" id="f_city" value="${c.city||''}"></div>
-      <div><label>المنطقة</label><select id="f_region">${optHtml(SETTINGS.regions, c.region)}</select></div>
       <div><label>مصدر العميل</label><select id="f_lead_source">${optHtml(SETTINGS.leadSources, c.lead_source)}</select></div>
       ${canMerge ? '<div><label>🤝 الوسيط اللي جابه</label><select id="f_broker" disabled><option value="">بيحمّل...</option></select></div>' : ''}
       <div><label>المندوب المسؤول</label><input type="text" id="f_rep" value="${c.assigned_rep||'— غير معيّن —'}" disabled title="نقل العميل لمندوب آخر بيتم من شاشة توزيع العملاء (أدمن / مدير)"></div>
+      <div id="f_geo" style="grid-column:1/-1;"></div>
     </div>
     ${mergedHtml}
 
@@ -4662,7 +4662,7 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
         <div><label>رقم المبنى</label><input type="text" id="a_bld" value="${escapeHtml((c.national_address||{}).building_no||'')}" placeholder="4 أرقام"></div>
         <div><label>الشارع</label><input type="text" id="a_street" value="${escapeHtml((c.national_address||{}).street||'')}"></div>
         <div><label>الحي</label><input type="text" id="a_district" value="${escapeHtml((c.national_address||{}).district||'')}"></div>
-        <div><label>المدينة</label><input type="text" id="a_city" value="${escapeHtml((c.national_address||{}).city||'')}"></div>
+        <div><label>المدينة</label><input type="text" id="a_city" value="${escapeHtml((c.national_address||{}).city||c.city||'')}"></div>
         <div><label>الرمز البريدي</label><input type="text" id="a_postal" value="${escapeHtml((c.national_address||{}).postal_code||'')}" placeholder="5 أرقام"></div>
         <div><label>الرقم الإضافي</label><input type="text" id="a_addl" value="${escapeHtml((c.national_address||{}).additional_no||'')}" placeholder="4 أرقام"></div>
       </div>
@@ -4710,7 +4710,7 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
       <div id="sitesMiniList">
         ${sites.length ? sites.map(s=>`
           <div class="quoteRow" data-site-id="${s.id}" style="cursor:pointer;">
-            <div class="top"><span>${s.name}</span><span>${s.region?labelOf(SETTINGS.regions, s.region, s.region):(s.location_address||'')}</span></div>
+            <div class="top"><span>${s.name}</span><span>${escapeHtml([s.region,s.city,s.district].filter(Boolean).join(' - ') || s.location_address || '')}</span></div>
             ${s.technical_notes?`<div style="color:var(--muted);">${escapeHtml(s.technical_notes)}</div>`:''}
           </div>`).join('') : '<div class="emptyNote">مفيش مزارع مسجلة لهذا العميل</div>'}
       </div>
@@ -4795,6 +4795,7 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
     </div>
   `;
   m.querySelector('[data-close]').addEventListener('click', closeCustomer);
+  const geo = HoloulGeo.picker(m.querySelector('#f_geo'), {value:c, districts:geoDistricts()});
   tkCustomerCalls(m.querySelector('#custCalls'), c);
   m.querySelector('#custNewQuoteBtn').addEventListener('click', ()=>newQuoteForCustomer(c, opportunities));
   m.querySelector('#custInvoiceBtn').addEventListener('click', ()=>{
@@ -4841,8 +4842,8 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
       const fields = {
         name: m.querySelector('#f_name').value.trim(),
         phone: m.querySelector('#f_phone').value.trim(),
-        city: m.querySelector('#f_city').value.trim(),
-        region: m.querySelector('#f_region').value || null,
+        city: geo.get().city,
+        region: geo.get().region,
         lead_source: m.querySelector('#f_lead_source').value || null,
         customer_type: m.querySelector('#f_ctype').value || null,
         classification: m.querySelector('#f_classif').value || null,
@@ -4859,6 +4860,7 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
         fields.blocker_notes = m.querySelector('#f_notes').value.trim();
       }
       await crmApi('admin-crm-update', {customerId:c.id, fields});
+      await crmApi('tasks-geo-set', Object.assign({customerId:c.id}, geo.get()));
       await crmApi('address-set', {customerId:c.id, address:{
         short_code: m.querySelector('#a_short').value, building_no: m.querySelector('#a_bld').value,
         street: m.querySelector('#a_street').value, district: m.querySelector('#a_district').value,
@@ -4961,11 +4963,14 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
 }
 
 /* ============ NEW LEAD ============ */
+let newGeoPicker = null;
+const geoDistricts = () => crmApi('tasks-geo-districts').then(d => d.districts || {}).catch(() => ({}));
 const newOverlay = document.getElementById('newOverlay');
 document.getElementById('newLeadBtn').addEventListener('click', ()=>{
   document.getElementById('newName').value='';
   document.getElementById('newPhone').value='';
-  document.getElementById('newCity').value='';
+  const gh = document.getElementById('newGeo'); gh.textContent = '';
+  newGeoPicker = HoloulGeo.picker(gh, {districts:geoDistricts()});
   document.getElementById('newRep').value= SESSION.role==='rep' ? SESSION.displayName : '';
   document.getElementById('newErr').textContent='';
   newOverlay.classList.add('show');
@@ -4977,11 +4982,14 @@ document.getElementById('newSaveBtn').addEventListener('click', async ()=>{
   const errEl = document.getElementById('newErr');
   if(!phone){ errEl.textContent='رقم الهاتف مطلوب'; return; }
   try{
-    await crmApi('admin-crm-create-customer', {
+    const geo = newGeoPicker.get();
+    const made = await crmApi('admin-crm-create-customer', {
       name: document.getElementById('newName').value.trim(),
-      phone, city: document.getElementById('newCity').value.trim(),
+      phone, city: geo.city,
       assignedRep: document.getElementById('newRep').value.trim(),
     });
+    // عميل موجود قبل كده: ما نمسحش مكانه بخانات فاضية
+    if(made.customer && !made.existing && (geo.region || geo.city)) await crmApi('tasks-geo-set', Object.assign({customerId:made.customer.id}, geo)).catch(e => toast(e.message));
     newOverlay.classList.remove('show');
     toast('اتضاف العميل ✅');
     loadCustomers(); loadDashboard();
@@ -5035,8 +5043,7 @@ const siteOverlay = document.getElementById('siteOverlay');
 siteOverlay.addEventListener('click', (e)=>{ if(e.target===siteOverlay) siteOverlay.classList.remove('show'); });
 
 const SITE_FIELDS = [
-  ['name','اسم المزرعة/الموقع','text'], ['region','المنطقة (اختياري لو حددت الموقع)','select:regions'],
-  ['location_address','الموقع/العنوان (اختياري لو حددت المنطقة)','text'],
+  ['name','اسم المزرعة/الموقع','text'],   ['location_address','الموقع/العنوان (اختياري لو حددت المنطقة)','text'],
 ];
 
 async function openSiteEditor(siteId, customerId){
@@ -5049,6 +5056,9 @@ async function openSiteEditor(siteId, customerId){
       const all = await crmApi('admin-crm-list-sites', {});
       site = (all.sites||[]).find(s=>String(s.id)===String(siteId)) || {};
     }catch(e){}
+    // القائمة ما بترجّعش المدينة والتقسيم — من غيرهم الحفظ هيمسحهم
+    try{ Object.assign(site, await crmApi('tasks-geo-get', {siteId})); }
+    catch(e){ m.innerHTML = '<div class="emptyNote">'+escapeHtml(e.message)+'</div>'; return; }
   }
   const fieldsHtml = SITE_FIELDS.map(([key,label,type])=>{
     const val = site[key] ?? '';
@@ -5061,6 +5071,7 @@ async function openSiteEditor(siteId, customerId){
   m.innerHTML = `
     <div class="mhead"><h2>${siteId ? 'تعديل مزرعة' : 'إضافة مزرعة جديدة'}</h2><button class="closeX" data-close-site>×</button></div>
     <div class="grid2">${fieldsHtml}</div>
+    <div id="sf_geo"></div>
     <label>ملاحظات (أي وصف إضافي عن المزرعة)</label><textarea id="sf_technical_notes">${escapeHtml(site.technical_notes||'')}</textarea>
     <div class="saveBar">
       <div>${siteId && SESSION.role==='admin' ? '<button class="btn danger small" id="delSiteBtn">🗑 حذف المزرعة</button>' : ''}</div>
@@ -5068,6 +5079,7 @@ async function openSiteEditor(siteId, customerId){
     </div>
   `;
   m.querySelector('[data-close-site]').addEventListener('click', ()=>siteOverlay.classList.remove('show'));
+  const siteGeo = HoloulGeo.picker(m.querySelector('#sf_geo'), {value:site, districts:geoDistricts()});
   m.querySelector('#saveSiteBtn').addEventListener('click', async ()=>{
     const fields = {};
     SITE_FIELDS.forEach(([key])=>{
@@ -5078,14 +5090,18 @@ async function openSiteEditor(siteId, customerId){
       fields[key] = v;
     });
     fields.technical_notes = m.querySelector('#sf_technical_notes').value.trim();
+    const geo = siteGeo.get();
+    fields.region = geo.region; fields.city = geo.city;
     const name = m.querySelector('#sf_name').value.trim();
     if(!name){ toast('اكتب اسم المزرعة'); return; }
     if(!fields.region && !fields.location_address){ toast('حدد المنطقة أو الموقع (واحد منهم يكفي)'); return; }
     try{
       if(siteId){
         await crmApi('admin-crm-update-site', {siteId, fields: Object.assign({name}, fields)});
+        await crmApi('tasks-geo-set', Object.assign({siteId}, geo));
       } else {
-        await crmApi('admin-crm-add-site', {customerId, name, fields});
+        const added = await crmApi('admin-crm-add-site', {customerId, name, fields});
+        if(added.site && geo.district) await crmApi('tasks-geo-set', Object.assign({siteId:added.site.id}, geo));
       }
       toast('اتحفظت المزرعة ✅');
       siteOverlay.classList.remove('show');
