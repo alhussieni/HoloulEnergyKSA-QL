@@ -625,7 +625,6 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f
       <div class="kpiGrid" id="kpiGrid"></div>
       <h4 class="dashH">الصفقات</h4>
       <div class="kpiGrid" id="dealGrid"></div>
-      <div class="card" id="dashReview" style="display:none"><h3><span class="lbl">محتاج مراجعة: حالة العميل غير صفقته</span></h3><div id="dashReviewList"></div></div>
       <div class="panels">
         <div>
           <div class="card"><h3><span class="lbl">أسباب توقف التنفيذ (البلوكرز)</span></h3><div id="blockerBars"><div class="loadingNote">بيحمّل...</div></div></div>
@@ -3796,7 +3795,7 @@ async function loadDashboard(silent){
     const cu = x.customers, deals = x.deals;
     document.getElementById('kpiGrid').innerHTML = `
       <div class="stat sun"><div class="v">${cu.total}</div><div class="l">إجمالي العملاء المسجلين</div></div>
-      <div class="stat"><div class="v">${cu.negotiating}</div><div class="l">عرض مفتوح (بيتفاوض)</div></div>
+      <div class="stat"><div class="v">${cu.negotiating}</div><div class="l">بيتفاوض</div></div>
       <div class="stat"><div class="v">${cu.won}</div><div class="l">اتنفذوا (Won)</div></div>
       <div class="stat bad"><div class="v">${cu.lost}</div><div class="l">اتفقدوا (Lost)</div></div>
       <div class="stat sun"><div class="v">${(cu.total ? cu.won/cu.total*100 : 0).toFixed(1)}%</div><div class="l">معدل التحويل</div></div>
@@ -3805,10 +3804,6 @@ async function loadDashboard(silent){
     `;
     const dealTile = (k, label, cls) => `<div class="stat ${cls}"><div class="v">${deals[k].n}</div><div class="l">${label}</div><div class="l">${fmtMoney(Math.round(deals[k].value))} ريال</div></div>`;
     document.getElementById('dealGrid').innerHTML = dealTile('won','صفقات منفذة','') + dealTile('open','عروض مفتوحة','sun') + dealTile('lost','صفقات مفقودة','bad') + (deals.later.n ? dealTile('later','متابعة لاحقًا','') : '');
-    document.getElementById('dashReview').style.display = x.review.length ? '' : 'none';
-    const rl = document.getElementById('dashReviewList');
-    rl.innerHTML = x.review.map(r=>`<div class="followRow" data-id="${r.id}"><span>${escapeHtml(r.name||'بدون اسم')}</span><span class="d">مسجل «${escapeHtml(labelOf(SETTINGS.statuses, r.status))}» وعنده عرض مفتوح</span></div>`).join('');
-    rl.querySelectorAll('.followRow').forEach(r=>r.addEventListener('click', ()=>openCustomer(r.dataset.id)));
     renderBars('blockerBars', d.blockerCounts, SETTINGS.blockerReasons);
     renderBars('priceBars', d.priceFeedbackCounts, SETTINGS.priceFeedback);
     document.getElementById('overdueCount').textContent = d.overdueFollowUps;
