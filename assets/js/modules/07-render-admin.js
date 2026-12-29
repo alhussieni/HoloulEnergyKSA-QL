@@ -182,12 +182,12 @@ function pfRenderPanels(){
     .pf-ghead[aria-expanded="false"] .pf-chev{transform:rotate(90deg)}
     .pf-gmeta{display:inline-flex;flex-wrap:wrap;gap:6px}
     .pf-pill{font-size:11.5px;border:1px solid var(--line);background:#fff;border-radius:20px;padding:2px 9px;color:var(--muted)}
-    .pf-pill.good{color:#0a7a3d;border-color:#9ad3b2}
+    .pf-pill.good{color:#0B7A66;border-color:#BDE9DF}
     .pf-gbody{overflow-x:auto}
     .pf-tbl{table-layout:fixed;min-width:960px;margin:0}
     .pf-sw{position:relative;display:inline-block;width:38px;height:22px;cursor:pointer}
     .pf-sw input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
-    .pf-sw span{position:absolute;inset:0;background:#c9d1d9;border-radius:22px;transition:background .15s}
+    .pf-sw span{position:absolute;inset:0;background:#DEE7E4;border-radius:22px;transition:background .15s}
     .pf-sw span::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:16px;height:16px;background:#fff;border-radius:50%;transition:inset-inline-start .15s}
     .pf-sw input:checked + span{background:var(--teal)}
     .pf-sw input:checked + span::after{inset-inline-start:19px}
@@ -590,7 +590,7 @@ function cartMaxDiscText(){
 }
 function renderCartAdminFinancials(info){
   const btns = `<div style="display:flex;gap:8px;margin-top:14px"><button class="btn ghost small" id="collapseAdminInfo" type="button">▲ طيّ</button><button class="btn ghost small" id="lockAdminInfo" type="button">🔒 قفل (يطلب الباسورد)</button></div>`;
-  if(!info || info.__error) return `<div class="note" style="border-color:#E0B3A8;background:#FBEFEC;color:#B0432C">تعذّر تحميل معلومات الأدمن — الجلسة انتهت أو السيرفر محتاج تحديث. اقفل وافتح تاني.</div>${btns}`;
+  if(!info || info.__error) return `<div class="note" style="border-color:#E0B3A8;background:#F4E4E0;color:#B0432C">تعذّر تحميل معلومات الأدمن — الجلسة انتهت أو السيرفر محتاج تحديث. اقفل وافتح تاني.</div>${btns}`;
   const f = info.fin || {}, L = info.limits || {};
   const items = f.items || [];
   const itemsSell = +f.sellTotal || 0, extras = +f.extrasTotal || 0, adj = +f.manualDiscountAmt || 0;
@@ -611,7 +611,7 @@ function renderCartAdminFinancials(info){
       </tbody>
     </table>
     ${f.unknownCostItems ? `<div class="note" style="margin-bottom:10px">⚠ ${f.unknownCostItems} صنف بدون تكلفة معروفة (خارج الكتالوج) — اتحسب بدون هامش.</div>` : ''}
-    ${drift.length ? `<div class="note" style="margin-bottom:10px;border-color:#E0B3A8;background:#FBEFEC;color:#B0432C">⚠ سعر بعض الأصناف مختلف عن سعر الكتالوج الحالي: ${drift.map(it=>esc(it.label)).join('، ')} — السيرفر هيرفض الحفظ لحد ما السلة تتحدّث.</div>` : ''}
+    ${drift.length ? `<div class="note" style="margin-bottom:10px;border-color:#E0B3A8;background:#F4E4E0;color:#B0432C">⚠ سعر بعض الأصناف مختلف عن سعر الكتالوج الحالي: ${drift.map(it=>esc(it.label)).join('، ')} — السيرفر هيرفض الحفظ لحد ما السلة تتحدّث.</div>` : ''}
     ${adj ? `<div class="note" style="margin-bottom:10px">إجمالي الأصناف قبل الخصم: ${fmt(itemsSell)} ﷼ · ${adj>0 ? 'الخصم الخاص: '+fmt(adj) : 'الزيادة الخاصة: '+fmt(Math.abs(adj))} ﷼ · أقصى خصم مسموح: ${fmt(L.maxDiscount||0)} ﷼</div>` : `<div class="note" style="margin-bottom:10px">أقصى خصم مسموح: ${fmt(L.maxDiscount||0)} ﷼ (السعر لا ينزل تحت تكلفة الأصناف)</div>`}
 
     <div class="fin-groups">
@@ -1148,7 +1148,7 @@ async function loadCartExtras(silent){
 }
 function renderCartPrevBox(){
   if(!cartPrevMatches.length) return '';
-  return `<div style="margin-top:10px;background:#FFF8E8;border:1px solid #F0DDA6;border-radius:9px;padding:9px 11px;font-size:12px">
+  return `<div style="margin-top:10px;background:#FCF3DE;border:1px solid #F0DDA6;border-radius:9px;padding:9px 11px;font-size:12px">
     🕓 هذا الرقم مسجّل عليه ${cartPrevMatches.length} عرض سلة سابق:
     ${cartPrevMatches.map((m,i)=>{
       const s = m.snapshot || {};
@@ -1221,7 +1221,7 @@ function renderCartExtrasCard(){
       ? `<input type="number" min="0" step="any" data-cxprice="${k}" value="${cartExtraUnitPrice(k)}" style="width:90px"> <span style="font-size:11px;color:var(--muted)">${priceUnit} 🔓</span>`
       : `<b class="num">${cartExtraUnitPrice(k).toLocaleString('en-US')}</b> <span style="font-size:11px;color:var(--muted)">${priceUnit} 🔒</span>`;
     const qtyCell = cfg.mode === 'fixed' ? '' : `<input type="number" min="0" step="any" data-cxqty="${k}" value="${cartExtraQty(k)}" style="width:80px" ${on?'':'disabled'}> <span style="font-size:11px;color:var(--muted)">${qtyUnit}</span>`;
-    return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line, #eee)">
+    return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line, #DEE7E4)">
       <label style="display:flex;align-items:center;gap:6px;min-width:170px;font-weight:700"><input type="checkbox" data-cxon="${k}" ${on?'checked':''}> ${esc(cfg.label)}</label>
       <div>${priceCell}</div>
       <div>${qtyCell}</div>
@@ -1815,7 +1815,7 @@ function openAddProductModal(catIdx){
     if(apmPc && i === apmPc.incl){
       return `<div class="modal-field">
       <label>${col} (يُحسب تلقائيًا)</label>
-      <input data-apmfield="${i}" type="text" readonly tabindex="-1" placeholder="يُحسب من السعر قبل الضريبة" style="background:#f1f3f5;color:#555">
+      <input data-apmfield="${i}" type="text" readonly tabindex="-1" placeholder="يُحسب من السعر قبل الضريبة" style="background:#F6F8F7;color:#63736F">
       <div class="modal-error" data-apmerr="${i}"></div>
     </div>`;
     }
@@ -2139,7 +2139,7 @@ function renderCompanySection(){
   const f = companyAdmin.form || companyToForm(COMPANY);
   const inp = (id, label, val, extra) => `<div><label for="${id}">${label}</label><input type="text" id="${id}" value="${escAttr(val)}" ${extra||''}></div>`;
   const grid = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px';
-  const st = companyAdmin.status ? `<div class="note" style="margin-top:10px;color:${companyAdmin.statusKind==='bad'?'#B0432C':'#146C4C'}">${esc(companyAdmin.status)}</div>` : '';
+  const st = companyAdmin.status ? `<div class="note" style="margin-top:10px;color:${companyAdmin.statusKind==='bad'?'#B0432C':'#0B7A66'}">${esc(companyAdmin.status)}</div>` : '';
   const logo = f.logoUrl || 'assets/logo.png';
   return `
   <div class="card no-print">
@@ -2583,7 +2583,7 @@ ${(function(){
               return `<tr>
               ${row.map((cell,coli)=>{
                 const pc = catPriceCols(cat);
-                if(pc && coli === pc.incl) return `<td><input data-pvatcell="${ci}:${ri}" value="${catInclPrice(row[pc.price], catVatRate())}" readonly tabindex="-1" title="يُحسب تلقائيًا من السعر قبل الضريبة ونسبة الضريبة المسجلة في النظام" style="background:#f1f3f5;color:#555"></td>`;
+                if(pc && coli === pc.incl) return `<td><input data-pvatcell="${ci}:${ri}" value="${catInclPrice(row[pc.price], catVatRate())}" readonly tabindex="-1" title="يُحسب تلقائيًا من السعر قبل الضريبة ونسبة الضريبة المسجلة في النظام" style="background:#F6F8F7;color:#63736F"></td>`;
                 return `<td><input data-pcell="${ci}:${ri}:${coli}" value="${cell}"></td>`;
               }).join('')}
               <td style="text-align:center"><input type="checkbox" data-pavail="${ci}:${ri}" ${detail.available!==false?'checked':''} title="المنتج متاح حاليًا"></td>

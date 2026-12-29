@@ -132,7 +132,7 @@ let adminLoadFailed = false;
 let adminLoadErr = '';
 function renderAdminLogin(){
   if(HoloulAuth.token('admin')){ // الأدمن مسجّل — بيتحمّل في الخلفية
-    return `<div class="card" style="max-width:360px;margin:40px auto;text-align:center"><div class="note">${adminLoadFailed ? 'تعذّر تحميل لوحة التحكم دلوقتي — حدّث الصفحة وحاول تاني.' : 'جارٍ تحميل لوحة التحكم…'}${adminLoadFailed && adminLoadErr ? `<div dir="ltr" style="margin-top:8px;font-size:11px;color:#667085;word-break:break-word">${String(adminLoadErr).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}</div>` : ''}</div></div>`;
+    return `<div class="card" style="max-width:360px;margin:40px auto;text-align:center"><div class="note">${adminLoadFailed ? 'تعذّر تحميل لوحة التحكم دلوقتي — حدّث الصفحة وحاول تاني.' : 'جارٍ تحميل لوحة التحكم…'}${adminLoadFailed && adminLoadErr ? `<div dir="ltr" style="margin-top:8px;font-size:11px;color:#63736F;word-break:break-word">${String(adminLoadErr).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}</div>` : ''}</div></div>`;
   }
   return `<div class="card" style="max-width:360px;margin:40px auto;text-align:center">
     <h3>لوحة التحكم</h3>
@@ -922,13 +922,13 @@ function wire(){
         const okRows = rows.filter(r=>!r.error && r.newPrice!=null);
         const trs = rows.map(r=>{
           const delta = r.newPrice!=null ? r.newPrice - r.oldPrice : null;
-          const note = (r.error ? '<span style="color:#b00020">'+escHtml(r.error)+'</span>' : '') + (r.warnings.length ? '<br><span style="color:#8a5a00">'+r.warnings.map(escHtml).join('<br>')+'</span>' : '');
+          const note = (r.error ? '<span style="color:#B0432C">'+escHtml(r.error)+'</span>' : '') + (r.warnings.length ? '<br><span style="color:#84630A">'+r.warnings.map(escHtml).join('<br>')+'</span>' : '');
           return '<tr><td>'+escHtml(r.name)+'</td>'
             +'<td class="num">'+r.oldCount+' → '+r.newCount+'</td>'
             +'<td class="num">'+fmt(r.oldW)+' → '+fmt(r.newW)+' W</td>'
             +'<td class="num">'+fmt(r.oldPrice)+'</td>'
             +'<td class="num">'+(r.newPrice!=null?fmt(r.newPrice):'-')+'</td>'
-            +'<td class="num" style="color:'+(delta>0?'#b00020':'#0a7a3d')+'">'+(delta!=null?(delta>0?'+':'')+fmt(delta):'-')+'</td>'
+            +'<td class="num" style="color:'+(delta>0?'#B0432C':'#0B7A66')+'">'+(delta!=null?(delta>0?'+':'')+fmt(delta):'-')+'</td>'
             +'<td>'+note+'</td></tr>';
         }).join('');
         box.innerHTML = '<div style="overflow-x:auto"><table class="tbl" style="width:100%"><thead><tr><th>الباقة</th><th>عدد الألواح</th><th>القدرة</th><th>السعر الحالي ﷼</th><th>السعر الجديد ﷼</th><th>الفرق</th><th>ملاحظات</th></tr></thead><tbody>'+trs+'</tbody></table></div>'
@@ -945,7 +945,7 @@ function wire(){
           });
           render();
           const b2 = document.getElementById('readysys-refresh-preview');
-          if(b2) b2.innerHTML = '<div class="note" style="color:#0a7a3d">تم تطبيق '+okRows.length+' باقة على النموذج — اضغط "💾 حفظ التعديلات" بالأسفل عشان تتفعّل.</div>';
+          if(b2) b2.innerHTML = '<div class="note" style="color:#0B7A66">تم تطبيق '+okRows.length+' باقة على النموذج — اضغط "💾 حفظ التعديلات" بالأسفل عشان تتفعّل.</div>';
         };
       };
     }
@@ -1059,7 +1059,7 @@ function wire(){
           let d = {}; try{ d = await resp.json(); }catch(_){}
           if(!resp.ok || !d.url) throw new Error(d.error || 'فشل الرفع');
           document.getElementById('pm_datasheetUrl').value = d.url;
-          dsMsg.style.color='#1B6B3A'; dsMsg.textContent='تم الرفع ✔ — اضغط «حفظ اللوح» لتثبيته';
+          dsMsg.style.color='#0B7A66'; dsMsg.textContent='تم الرفع ✔ — اضغط «حفظ اللوح» لتثبيته';
         }catch(e){ dsMsg.style.color='#B0432C'; dsMsg.textContent='تعذر الرفع: '+(e.message||e); }
         dsFile.value='';
       };
@@ -1074,7 +1074,7 @@ function wire(){
           const d = await callEngine('upload-product-image', { adminToken: adminTokenMem, imageBase64, filename: f.name });
           if(!d || !d.url) throw new Error('فشل الرفع');
           document.getElementById('pm_image').value = d.url;
-          imgMsg.style.color='#1B6B3A'; imgMsg.textContent='تم الرفع ✔ — اضغط «حفظ اللوح» لتثبيته';
+          imgMsg.style.color='#0B7A66'; imgMsg.textContent='تم الرفع ✔ — اضغط «حفظ اللوح» لتثبيته';
         }catch(e){ imgMsg.style.color='#B0432C'; imgMsg.textContent='تعذر الرفع: '+(e.message||e); }
         imgFile.value='';
       };
@@ -1958,12 +1958,12 @@ function applyCrmNewQuoteHandoff(){
       if(!embedLockPhone) return;
       ['in_phone','og_phone','ng_phone','cartQuoteClientPhone'].forEach(id=>{
         const el = document.getElementById(id);
-        if(el){ el.readOnly = true; el.title = 'رقم العميل مقفول — العرض بيتربط بالعميل برقمه'; el.style.background = '#f1f3f5'; }
+        if(el){ el.readOnly = true; el.title = 'رقم العميل مقفول — العرض بيتربط بالعميل برقمه'; el.style.background = '#F6F8F7'; }
       });
       // اسم العميل في عرض السلة: مقفول لو جاي من الـ CRM (الحفظ بيحدّث اسم العميل في القاعدة)
       if(embedLockName){
         const nm = document.getElementById('cartQuoteClientName');
-        if(nm){ nm.readOnly = true; nm.title = 'اسم العميل مقفول — جاي من الـ CRM'; nm.style.background = '#f1f3f5'; }
+        if(nm){ nm.readOnly = true; nm.title = 'اسم العميل مقفول — جاي من الـ CRM'; nm.style.background = '#F6F8F7'; }
       }
     };
     const w0 = wire; wire = function(){ w0(); lock(); };
@@ -1987,7 +1987,7 @@ function applyCrmNewQuoteHandoff(){
         try{
           cartLoadPrev({ snapshot: eq.snapshot, client_name: eq.client_name, final_total: eq.final_total });
           const b = document.createElement('div');
-          b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#0b6b3a;color:#fff;padding:9px 14px;text-align:center;font:600 13.5px Cairo,sans-serif;direction:rtl;cursor:pointer;';
+          b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#0B7A66;color:#fff;padding:9px 14px;text-align:center;font:600 13.5px Cairo,sans-serif;direction:rtl;cursor:pointer;';
           b.textContent = '✏️ تم تحميل عرض ' + (eq.ref_code || '') + ' للتعديل — أي طباعة أو حفظ بعد التعديل هيتسجل كمراجعة جديدة (اضغط لإخفاء)';
           b.onclick = ()=>b.remove();
           document.body.appendChild(b);

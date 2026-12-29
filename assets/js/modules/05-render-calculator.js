@@ -149,9 +149,9 @@ function renderIrrigationCalc(){
         </div>
       </div>
       ${q.inverterOversizeWarning ? `
-      <div class="card no-print" style="background:#FEECEA;border-color:#F3B0A3;display:flex;align-items:center;gap:10px;padding:14px 16px">
+      <div class="card no-print" style="background:#F4E4E0;border-color:#E0B3A8;display:flex;align-items:center;gap:10px;padding:14px 16px">
         <span style="font-size:22px;flex:0 0 auto">⚠️</span>
-        <div style="font-weight:700;font-size:13px;color:#8A2E1D;line-height:1.6">${q.inverterOversizeWarning.message}</div>
+        <div style="font-weight:700;font-size:13px;color:#B0432C;line-height:1.6">${q.inverterOversizeWarning.message}</div>
         ${upsizeRejected() ? `<button type="button" class="btn small" id="upsizeRedo">تكبير الانفرتر</button>` : ''}
       </div>` : ''}
       <div class="card summary-card no-print">
@@ -252,7 +252,7 @@ function renderIrrigationCalc(){
           يقع على عاتق العميل تجهيز الموقع (أعمال الحفر والصب اللازمة) قبل موعد التوريد.<br>
           الارتباط بهذا السعر لمدة ثلاثة أيام فقط من تاريخ العرض (${new Date().toLocaleDateString('en-GB')}).
         </div>
-        <div class="support-note" style="margin-top:8px;background:#EAF7F1;border:1px solid #BFE6D6;border-radius:9px;padding:9px 12px;font-size:11.5px;color:#146C4C">
+        <div class="support-note" style="margin-top:8px;background:#E7F8F4;border:1px solid #BDE9DF;border-radius:9px;padding:9px 12px;font-size:11.5px;color:#0B7A66">
           نلتزم بتوفير الدعم الفني وقطع الغيار للمنظومة حتى 10 سنوات من تاريخ التشغيل.
         </div>
         <div class="contact-note" style="margin-top:12px;text-align:center;font-size:11px;color:var(--muted);line-height:1.9">
@@ -263,7 +263,7 @@ function renderIrrigationCalc(){
         <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap" class="no-print">
           <button class="btn" onclick="handlePrint()">🖨️ طباعة / حفظ PDF</button>
           <button class="btn" style="background:#25D366;color:#fff" onclick="sendQuoteToClientWhatsapp()">📤 إرسال العرض للعميل (واتساب)</button>
-          <button class="btn ghost" style="border-color:#25D366;color:#146C4C" onclick="sendLeadWhatsapp()">💬 إشعار الشركة بالطلب</button>
+          <button class="btn ghost" style="border-color:#25D366;color:#0B7A66" onclick="sendLeadWhatsapp()">💬 إشعار الشركة بالطلب</button>
         </div>
       </div>
 
@@ -551,7 +551,7 @@ function renderOffgridTechSummary(q, o){
       ${barsBlock([
         {label:'إنتاج الألواح', value: sim.producedDailyKwh, color:'#E7AC12'},
         {label:'استهلاك نهاري', value: sim.dayConsumptionKwh, color:'#155E85'},
-        {label:'استهلاك ليلي', value: sim.nightConsumptionKwh, color:'#8a7530'},
+        {label:'استهلاك ليلي', value: sim.nightConsumptionKwh, color:'#84630A'},
         {label:'الفائض', value: sim.excessKwhTotal, color:'#0FA98D'},
       ], 'إنتاج الألواح اليومي مقابل الاستهلاك (kWh)')}
       ${barsBlock([
@@ -593,7 +593,7 @@ function renderOffgridDayChart(q, o){
   return `
   <div style="overflow-x:auto">
   <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:720px;height:auto;font-family:'Cairo',sans-serif;display:block" xmlns="http://www.w3.org/2000/svg">
-    ${xTicks.map(h=>`<line x1="${xForH(h)}" y1="${padT}" x2="${xForH(h)}" y2="${padT+plotH}" stroke="#eee" stroke-width="1"/>`).join('')}
+    ${xTicks.map(h=>`<line x1="${xForH(h)}" y1="${padT}" x2="${xForH(h)}" y2="${padT+plotH}" stroke="#DEE7E4" stroke-width="1"/>`).join('')}
     <line x1="${padL}" y1="${padT+plotH}" x2="${padL+plotW}" y2="${padT+plotH}" stroke="#ccc" stroke-width="1"/>
     <path d="${prodAreaPath}" fill="#F3CB56" fill-opacity="0.45" stroke="none"/>
     <path d="${prodPath}" fill="none" stroke="#E7AC12" stroke-width="2"/>
@@ -933,7 +933,7 @@ function renderAdminFinancials(q){
         ${onItems.map(it=>`<tr><td>${it.label}</td><td class="num">${fmt(it.costBasis)}</td><td class="num">${fmt(it.sell)}</td><td class="num">${fmt(it.sell-it.costBasis)}</td></tr>`).join('')}
       </tbody>
     </table>
-    ${q.manualDiscountCapped ? `<div class="note" style="margin-bottom:10px;border-color:#E0B3A8;background:#FBEFEC;color:#B0432C">⚠ الخصم الخاص المطلوب كان هيخلّي السعر أقل من التكلفة — اتخفّض تلقائيًا لأقصى خصم متاح.</div>` : ''}
+    ${q.manualDiscountCapped ? `<div class="note" style="margin-bottom:10px;border-color:#E0B3A8;background:#F4E4E0;color:#B0432C">⚠ الخصم الخاص المطلوب كان هيخلّي السعر أقل من التكلفة — اتخفّض تلقائيًا لأقصى خصم متاح.</div>` : ''}
     ${(q.discountTotal || q.manualDiscountAmt) ? `
     <div class="note" style="margin-bottom:10px">
       إجمالي سعر البيع قبل الخصم: ${fmt(q.sellTotal)} ﷼ ·

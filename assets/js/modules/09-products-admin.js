@@ -62,13 +62,13 @@ function pxRulesHtml(d){
     const sd = g.cls ? std[g.cls] : null;
     const ph = sd && sd.defectYears != null ? 'افتراضي ' + sd.defectYears : 'افتراضي —';
     const phP = sd && sd.performanceYears != null ? 'افتراضي ' + sd.performanceYears : 'اختياري';
-    return '<tr><td>' + pxEsc(g.cat) + (g.cls ? '' : ' <span style="color:#b00020">⚠ غير مربوطة بفئة ضمان</span>') + '</td>'
+    return '<tr><td>' + pxEsc(g.cat) + (g.cls ? '' : ' <span style="color:#B0432C">⚠ غير مربوطة بفئة ضمان</span>') + '</td>'
       + '<td>' + pxEsc(g.brand) + '</td><td class="num">' + g.n + '</td>'
       + '<td><input type="number" min="0" max="100" step="0.5" data-px-y="' + i + '" value="' + (r.warranty_years == null ? '' : r.warranty_years) + '" placeholder="' + ph + '" style="width:120px"></td>'
       + '<td><input type="number" min="0" max="100" step="0.5" data-px-p="' + i + '" value="' + (r.performance_warranty_years == null ? '' : r.performance_warranty_years) + '" placeholder="' + phP + '" style="width:120px"></td></tr>';
   }).join('');
   return '<div class="note">حدد الضمان لكل <b>ماركة داخل الفئة</b>. الخانة الفاضية = يتبع الافتراضي، و<b>0</b> = بدون ضمان. الاستثناء لصنف بعينه من تبويب "الأصناف". التغيير يسري على <b>الفواتير الجديدة</b> فقط.</div>'
-    + (noBrand ? '<div class="note" style="color:#8a5a00">' + noBrand + ' صنف بدون ماركة في الكتالوج، ولا يمكن تطبيق قاعدة ماركة عليهم.</div>' : '')
+    + (noBrand ? '<div class="note" style="color:#84630A">' + noBrand + ' صنف بدون ماركة في الكتالوج، ولا يمكن تطبيق قاعدة ماركة عليهم.</div>' : '')
     + '<div style="overflow-x:auto;margin-top:8px"><table class="tbl" style="width:100%"><thead><tr><th>الفئة</th><th>الماركة</th><th>عدد الأصناف</th><th>مدة الضمان (سنة)</th><th>ضمان الأداء (سنة)</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     + '<div style="margin-top:10px"><button class="btn" id="px-save-rules">💾 حفظ قواعد الضمان</button></div>';
 }
@@ -97,7 +97,7 @@ function pxProductsHtml(d){
     + '</div><div style="display:flex;gap:10px;margin-top:10px"><button class="btn" id="px-e-save">💾 حفظ</button><button class="btn ghost" id="px-e-cancel">إلغاء</button></div></div>') : '';
   const rows = list.map(p => {
     const e = p.effective || {};
-    return '<tr' + (p.status === 'inactive' ? ' style="opacity:.65"' : '') + '><td><b>' + pxEsc(p.product_code) + '</b></td><td>' + pxEsc(p.name_ar) + (p.in_catalog ? '' : ' <span style="color:#b00020" title="الصنف غير موجود الآن في الكتالوج">⚠ خارج الكتالوج</span>') + '</td>'
+    return '<tr' + (p.status === 'inactive' ? ' style="opacity:.65"' : '') + '><td><b>' + pxEsc(p.product_code) + '</b></td><td>' + pxEsc(p.name_ar) + (p.in_catalog ? '' : ' <span style="color:#B0432C" title="الصنف غير موجود الآن في الكتالوج">⚠ خارج الكتالوج</span>') + '</td>'
       + '<td>' + pxEsc(p.brand || '—') + '</td><td>' + pxEsc(p.family) + ' / ' + pxEsc(p.category || '') + '</td><td>' + (p.status === 'active' ? 'نشط' : 'غير متاح') + '</td>'
       + '<td>' + pxYears(e.years) + (e.performance != null ? ' / أداء ' + e.performance : '') + '<br><span class="note">' + pxEsc(PX_SRC[e.years_source] || '') + '</span></td>'
       + '<td>' + (p.requires_serial ? 'نعم' : 'لا') + '</td>'
@@ -120,7 +120,7 @@ function pxSetupHtml(d){
       + '<div><label>تصنيف فرعي</label><input data-px-sub placeholder="مثال: monitoring"></div>'
       + '<div><label>سيريال</label><select data-px-ser><option value="0">لا</option><option value="1">نعم</option></select></div>'
       + '<button class="btn" data-px-map="' + i + '">ربط</button></div>').join('')
-    : '<div class="note" style="color:#0a7a3d">✓ كل فئات الكتالوج مربوطة بعائلة، وأي صنف جديد بيتولّد له رمز تلقائيًا.</div>';
+    : '<div class="note" style="color:#0B7A66">✓ كل فئات الكتالوج مربوطة بعائلة، وأي صنف جديد بيتولّد له رمز تلقائيًا.</div>';
   const mapped = d.categoryMap.map(m => '<tr><td>' + pxEsc(m.catalog_category) + '</td><td>' + pxEsc(m.family) + '</td><td>' + pxEsc(m.sub_category || '') + '</td><td>' + (m.requires_serial ? 'نعم' : 'لا') + '</td></tr>').join('');
   return '<h4>فئات جديدة تحتاج ربط</h4>' + unm
     + '<h4 style="margin-top:16px">عائلة جديدة (بادئة 3 حروف)</h4>'
@@ -139,13 +139,13 @@ function pxRender(){
     .map(t => '<button class="btn ' + (s.tab === t[0] ? '' : 'ghost') + ' small" data-px-tab="' + t[0] + '" type="button">' + t[1] + '</button>').join(' ');
   let body;
   if (s.loading && !d) body = '<div class="note">جارِ التحميل...</div>';
-  else if (s.error && !d) body = '<div class="note" style="color:#b00020">تعذر التحميل: ' + pxEsc(s.error) + '</div><button class="btn" id="px-retry">إعادة المحاولة</button>';
+  else if (s.error && !d) body = '<div class="note" style="color:#B0432C">تعذر التحميل: ' + pxEsc(s.error) + '</div><button class="btn" id="px-retry">إعادة المحاولة</button>';
   else if (!d) body = '<div class="note">...</div>';
   else body = s.tab === 'rules' ? pxRulesHtml(d) : s.tab === 'products' ? pxProductsHtml(d) : pxSetupHtml(d);
   root.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">' + tabs
     + ' <button class="btn ghost small" id="px-reload" type="button">⟳ تحديث</button></div>'
     + (s.msg ? '<div class="note" style="margin-bottom:8px">' + pxEsc(s.msg) + '</div>' : '')
-    + (s.error && d ? '<div class="note" style="color:#b00020;margin-bottom:8px">' + pxEsc(s.error) + '</div>' : '')
+    + (s.error && d ? '<div class="note" style="color:#B0432C;margin-bottom:8px">' + pxEsc(s.error) + '</div>' : '')
     + body;
   pxWire(root);
 }

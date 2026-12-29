@@ -345,7 +345,7 @@
         if (!online()) { parts.push('📴 أوفلاين'); show = true; }
         if (st.state === 'NO_LEASE') { parts.push('الجهاز غير مفعّل للأوفلاين — اتصل بالنت مرة'); bg = '#B0432C'; show = show || !online(); }
         else if (st.state === 'EXPIRED') { parts.push('انتهى عقد الـ24 ساعة — النقدية والبضاعة تُسجَّل «متأخرة» وتحتاج مراجعة الأدمن'); bg = '#B0432C'; show = true; }
-        else if (st.state === 'WARN') { parts.push('⏳ يتبقى ' + fmtRem(st.remainingMs) + ' — اتصل بالنت للمزامنة'); bg = '#B8860B'; show = true; }
+        else if (st.state === 'WARN') { parts.push('⏳ يتبقى ' + fmtRem(st.remainingMs) + ' — اتصل بالنت للمزامنة'); bg = '#84630A'; show = true; }
         if (st.tampered) { parts.push('⚠ ساعة الجهاز أقدم من آخر استخدام'); bg = '#B0432C'; show = true; }
         if (c.queued) { parts.push(c.queued + ' عملية بانتظار المزامنة'); show = true; }
         if (c.review) { parts.push(c.review + ' بانتظار مراجعة الأدمن'); show = true; }

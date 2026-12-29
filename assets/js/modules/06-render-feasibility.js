@@ -93,7 +93,7 @@ function buildChart(cfGrid, cfDiesel){
   const path=arr=>arr.map((v,i)=>`${i===0?'M':'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const zeroY=y(0);
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
-    <line x1="${pad}" y1="${zeroY}" x2="${W-pad}" y2="${zeroY}" stroke="#C9C4B4" stroke-width="1" stroke-dasharray="4 4"/>
+    <line x1="${pad}" y1="${zeroY}" x2="${W-pad}" y2="${zeroY}" stroke="#DEE7E4" stroke-width="1" stroke-dasharray="4 4"/>
     <path d="${path(cumD)}" fill="none" stroke="#103959" stroke-width="2.5"/>
     <path d="${path(cumG)}" fill="none" stroke="#EAB515" stroke-width="2.5"/>
   </svg>`;

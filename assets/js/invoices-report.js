@@ -159,23 +159,23 @@
 *{box-sizing:border-box}
 body{font-family:'Cairo',Tahoma,Arial,sans-serif;color:var(--ink);font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:0;${m.trial ? 'background:linear-gradient(transparent,transparent);' : ''}}
 h1{font-size:20px;margin:6px 0 2px;text-align:center;color:var(--teal-dark);font-weight:800}
-.meta{color:#444;margin-bottom:8px;line-height:1.7}
-.trial{border:2px dashed #c0392b;color:#c0392b;font-weight:800;text-align:center;padding:5px;margin:6px 0}
+.meta{color:#122436;margin-bottom:8px;line-height:1.7}
+.trial{border:2px dashed #B0432C;color:#B0432C;font-weight:800;text-align:center;padding:5px;margin:6px 0}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 10px}
 .k{border:1px solid var(--line);background:var(--sand);border-radius:10px;padding:6px 10px}
 .k .v{font-size:15px;font-weight:800}
-.k .l{color:#444}
-.sub{font-size:9.5px;color:#666}
+.k .l{color:#122436}
+.sub{font-size:9.5px;color:#63736F}
 table{width:100%;border-collapse:collapse}
 thead{display:table-header-group}
 th{background:var(--night);color:#fff;padding:5px 4px;font-size:10.5px;text-align:center;border:1px solid var(--night)}
 td{padding:4px;border:1px solid #bbb;vertical-align:top}
 td.n{text-align:left;direction:ltr;font-variant-numeric:tabular-nums}
 tr{page-break-inside:avoid}
-tr.cn td{color:#b00020}
-tfoot td{font-weight:800;background:#f1f1f1}
+tr.cn td{color:#B0432C}
+tfoot td{font-weight:800;background:#F6F8F7}
 .notes{margin-top:8px;line-height:1.9}
-.foot{margin-top:10px;color:#666;font-size:9.5px}
+.foot{margin-top:10px;color:#63736F;font-size:9.5px}
 </style></head><body>
 <div class="topBar"></div>
 <div class="head2"><div><div class="coName">${esc(m.seller.name)}</div><div class="coMeta">${[m.seller.nameEn, m.seller.cr ? 'الرقم الوطني الموحد: ' + m.seller.cr : '', m.seller.crNo ? 'السجل التجاري: ' + m.seller.crNo : '', m.seller.vat ? 'الرقم الضريبي: ' + m.seller.vat : ''].filter(Boolean).map(esc).join(' · ')}</div></div><div class="logoBlock"><img src="${esc(logoSrc(m))}" alt="logo" onerror="this.style.display='none'"></div></div>

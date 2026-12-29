@@ -33,14 +33,14 @@
 }
 *{box-sizing:border-box;}
 html{scroll-behavior:smooth;}
-body{margin:0;background:linear-gradient(180deg,#FFFFFF 0,#F7FAF9 260px,var(--sand) 100%);color:var(--ink);font-family:'Cairo',sans-serif;}
+body{margin:0;background:linear-gradient(180deg,#FFFFFF 0,#F6F8F7 260px,var(--sand) 100%);color:var(--ink);font-family:'Cairo',sans-serif;}
 h1,h2,h3{font-family:'Cairo',sans-serif;}
 a{color:inherit;}
 
 .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:9px;font-family:'Cairo',sans-serif;font-weight:700;font-size:13.5px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--night);text-decoration:none;transition:.15s;}
 .btn:hover{border-color:var(--teal);}
 .btn.wa{background:#25D366;color:#fff;border-color:#25D366;}
-.btn.primary{background:var(--sun);color:var(--night);border-color:var(--sun);}
+.btn.primary{background:var(--teal-dark);color:#fff;border-color:var(--teal-dark);}
 
 main{max-width:1180px;margin:0 auto;padding:24px 20px 70px;}
 
@@ -49,7 +49,7 @@ main{max-width:1180px;margin:0 auto;padding:24px 20px 70px;}
 .hero p{margin:0;color:var(--muted);font-size:14.5px;}
 
 .disclaimer{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:var(--radius);background:var(--sun-tint);border:1.5px solid var(--sun-2);margin:16px 0;}
-.disclaimer i{color:#9c6a05;font-size:20px;flex-shrink:0;margin-top:2px;}
+.disclaimer i{color:#84630A;font-size:20px;flex-shrink:0;margin-top:2px;}
 .disclaimer p{margin:0;font-size:13.5px;line-height:1.75;color:var(--ink);}
 
 .calc-wrap{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;}
@@ -104,17 +104,17 @@ main{max-width:1180px;margin:0 auto;padding:24px 20px 70px;}
 .detail-formula{font-size:11px;color:var(--muted);font-weight:400;margin-top:2px;}
 
 .calc-note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:var(--sun-tint);border:1px solid var(--sun-2);margin-top:12px;font-size:12.5px;line-height:1.7;}
-.calc-note i{color:#9c6a05;margin-top:2px;}
+.calc-note i{color:#84630A;margin-top:2px;}
 .footer-disclaimer{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:var(--sand);border:1px solid var(--line);margin-top:12px;font-size:12px;line-height:1.75;color:var(--muted);}
 
 .curve-box{margin-top:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--sand);}
 .curve-box-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--night);}
 .curve-img{display:block;width:100%;height:auto;background:#fff;}
 .curve-img-wrap{position:relative;}
-.curve-marker-dot{position:absolute;width:14px;height:14px;margin-left:-7px;margin-top:-7px;border-radius:50%;background:#E0301E;border:2.5px solid #fff;box-shadow:0 0 0 1.5px #E0301E, 0 2px 6px rgba(0,0,0,.35);z-index:2;}
-.curve-marker-vline{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed #E0301E;opacity:.85;z-index:1;pointer-events:none;}
-.curve-marker-hline{position:absolute;left:0;right:0;height:0;border-top:2px dashed #E0301E;opacity:.85;z-index:1;pointer-events:none;}
-.curve-marker-label{position:absolute;transform:translate(10px,-50%);background:#1a1a1a;color:#fff;font-size:11px;line-height:1.55;font-weight:600;padding:6px 9px;border-radius:7px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.3);z-index:3;pointer-events:none;}
+.curve-marker-dot{position:absolute;width:14px;height:14px;margin-left:-7px;margin-top:-7px;border-radius:50%;background:#B0432C;border:2.5px solid #fff;box-shadow:0 0 0 1.5px #B0432C, 0 2px 6px rgba(0,0,0,.35);z-index:2;}
+.curve-marker-vline{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed #B0432C;opacity:.85;z-index:1;pointer-events:none;}
+.curve-marker-hline{position:absolute;left:0;right:0;height:0;border-top:2px dashed #B0432C;opacity:.85;z-index:1;pointer-events:none;}
+.curve-marker-label{position:absolute;transform:translate(10px,-50%);background:#122436;color:#fff;font-size:11px;line-height:1.55;font-weight:600;padding:6px 9px;border-radius:7px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.3);z-index:3;pointer-events:none;}
 .curve-marker-label strong{color:#FFD166;font-size:11.5px;}
 
 .calc-empty{text-align:center;padding:40px 0;color:var(--muted);}
@@ -124,7 +124,7 @@ main{max-width:1180px;margin:0 auto;padding:24px 20px 70px;}
 
 .site-footer{max-width:1180px;margin:20px auto 0;padding:20px;color:var(--muted);font-size:12.5px;text-align:center;border-top:1px solid var(--line);}
 </style>
-<link rel="stylesheet" href="assets/css/header.css?v=20261129b">
+<link rel="stylesheet" href="assets/css/header.css?v=20261230">
 <link rel="stylesheet" href="assets/css/unified-font.css">
 </head>
 <body>
@@ -799,7 +799,7 @@ function renderGfSuggestion(FR, kw_c, wellDia, TDH) {
   }).join('');
 
   const bep = gfBepStatus(first.family, FR);
-  const bepBadge = bep ? `<span class="rec-badge" style="background:${bep.status==='ok'?'#E7F8F4':'#FCE9E6'};color:${bep.status==='ok'?'#0B7A66':'#B0432C'}">${bep.pct}% من BEP</span>` : '';
+  const bepBadge = bep ? `<span class="rec-badge" style="background:${bep.status==='ok'?'#E7F8F4':'#F4E4E0'};color:${bep.status==='ok'?'#0B7A66':'#B0432C'}">${bep.pct}% من BEP</span>` : '';
 
   return `
     <div class="calc-divider"></div>

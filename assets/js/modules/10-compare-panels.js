@@ -68,7 +68,7 @@ function cmpDraw(){
     document.body.appendChild(o); document.body.style.overflow = 'hidden';
   }
   /* ستايل table.bom بيثبّت الهيدر sticky بـ top:74px (لهيدر الصفحة) — جوه النافذة ده كان بينزّله على الصفوف، فبنلغيه هنا */
-  const cmpCss = `<style>#cmpOverlay table.bom th{position:static !important;top:auto !important;background:#F6F3EA;white-space:nowrap}#cmpOverlay table.bom td,#cmpOverlay table.bom th{vertical-align:middle}</style>`;
+  const cmpCss = `<style>#cmpOverlay table.bom th{position:static !important;top:auto !important;background:#F6F8F7;white-space:nowrap}#cmpOverlay table.bom td,#cmpOverlay table.bom th{vertical-align:middle}</style>`;
   o.innerHTML = cmpCss + `<div class="card" style="width:100%;max-width:1100px;background:#fff;position:relative">${cmpBody()}</div>`;
   const q = s=>o.querySelector(s);
   q('#cmpX').onclick = cmpClose;
@@ -96,7 +96,7 @@ function cmpBody(){
   const hasCurrent = cmpData.panels.every(p=>p.scopes && p.scopes.current);
   const sc = (cmpScope === 'current' && !hasCurrent) ? 'materials' : cmpScope;
   const enabledKeys = Array.isArray(cmpData.enabled) ? cmpData.enabled : Object.keys(state.toggles||{}).filter(k=>state.toggles[k]);
-  const enabledChips = enabledKeys.map(k=>`<span style="display:inline-block;padding:1px 8px;margin:2px;border-radius:10px;font-size:11px;background:#EEF6F0;color:#1B6B3A">${esc(CMP_TOGGLE_LABELS[k]||k)}</span>`).join('');
+  const enabledChips = enabledKeys.map(k=>`<span style="display:inline-block;padding:1px 8px;margin:2px;border-radius:10px;font-size:11px;background:#E7F8F4;color:#0B7A66">${esc(CMP_TOGGLE_LABELS[k]||k)}</span>`).join('');
   const enabledBar = (sc === 'current') ? `<div style="font-size:12px;margin-bottom:8px">البنود المفعّلة في الحاسبة: ${enabledChips || '—'}</div>` : '';
   const rows = cmpData.panels.slice().sort((a,b)=>{
     if(cmpSort === 'profit' && admin) return b.scopes[sc].profit - a.scopes[sc].profit;
@@ -154,7 +154,7 @@ function cmpBody(){
   // خلية بيانات: لو أفضل قيمة في عمودها → خلفية خضراء + ✓ ؛ base = ستايل أساسي لو مش الأفضل
   const hc = (k,i,txt,base)=>{
     const on = isBest(k,i);
-    const st = on ? `${base||''};background:#DDF3E4;color:#1B6B3A;font-weight:800` : (base||'');
+    const st = on ? `${base||''};background:#E7F8F4;color:#0B7A66;font-weight:800` : (base||'');
     return `<td class="num"${st ? ` style="${st}"` : ''}>${txt}${on ? ' ✓' : ''}</td>`;
   };
 
@@ -166,16 +166,16 @@ function cmpBody(){
     const s = r.scopes[sc];
     const isMin = s.final === minF, isMax = s.final === maxF && rows.length > 1;
     const diff = s.final - minF;
-    const labels = (isMin ? tag('الأوفر','#DDF3E4','#1B6B3A') : '') + (isMax ? tag('بريميوم','#EEE','#555') : '')
-      + (admin && s.profit === maxProfit ? tag('الأعلى ربحاً','#FFF1CC','#8A6100') : '')
-      + (r.warning ? tag('⚠ انفرتر','#FEECEA','#8A2E1D') : '')
-      + (vocBad[ri] ? tag('⚠ Voc أعلى من '+CMP_MAX_VOC+'V','#FEECEA','#8A2E1D') : '');
-    const costTds = admin ? `<td class="num">${f0(s.cost)}</td>` + hc('profit',ri,f0(s.profit),`color:${s.profit>=0?'#1B6B3A':'#B0432C'};font-weight:700`) + hc('profitPct',ri,s.profitPct.toFixed(1)+'%') : '';
+    const labels = (isMin ? tag('الأوفر','#E7F8F4','#0B7A66') : '') + (isMax ? tag('بريميوم','#DEE7E4','#63736F') : '')
+      + (admin && s.profit === maxProfit ? tag('الأعلى ربحاً','#FCF3DE','#84630A') : '')
+      + (r.warning ? tag('⚠ انفرتر','#F4E4E0','#B0432C') : '')
+      + (vocBad[ri] ? tag('⚠ Voc أعلى من '+CMP_MAX_VOC+'V','#F4E4E0','#B0432C') : '');
+    const costTds = admin ? `<td class="num">${f0(s.cost)}</td>` + hc('profit',ri,f0(s.profit),`color:${s.profit>=0?'#0B7A66':'#B0432C'};font-weight:700`) + hc('profitPct',ri,s.profitPct.toFixed(1)+'%') : '';
     const techTds = techOn ? hc('eff',ri,T.eff!=null?T.eff.toFixed(1)+'%':'—') + hc('coef',ri,T.coef!=null?T.coef.toFixed(2)+'%/°م':'—') + hc('heat',ri,T.heat!=null?T.heat.toFixed(1)+'%':'—') + hc('ann',ri,T.ann!=null?T.ann.toFixed(2)+'%':'—') + hc('after30',ri,T.after30!=null?T.after30.toFixed(1)+'%':'—') : '';
     const vocTd = vocBad[ri] ? `<td class="num" style="color:#B0432C;font-weight:800" title="أعلى من الحد المسموح للانفرتر (${CMP_MAX_VOC}V)">${f0(r.Voc)} ⚠</td>` : `<td class="num">${f0(r.Voc)}</td>`;
     const sel = (r.idx === state.panelIdx) ? ' (الحالي)' : '';
-    const winsLine = wins[ri] ? `<div style="font-size:11px;font-weight:600;color:#1B6B3A;margin-top:2px">✓ الأفضل في ${winsTxt(wins[ri])}</div>` : '';
-    return `<tr${isMin?' style="background:#F3FBF6"':''}>
+    const winsLine = wins[ri] ? `<div style="font-size:11px;font-weight:600;color:#0B7A66;margin-top:2px">✓ الأفضل في ${winsTxt(wins[ri])}</div>` : '';
+    return `<tr${isMin?' style="background:#E7F8F4"':''}>
       <td style="white-space:nowrap;font-weight:700">${esc(r.brand)} ${esc(String(r.power))}W${sel}${labels}${winsLine}</td>
       ${hc('count',ri,r.totalPanels)}
       <td class="num">${r.calcKW.toFixed(1)}</td>
@@ -194,8 +194,8 @@ function cmpBody(){
     </tr>`;
   }).join('');
 
-  const warns = rows.filter(r=>r.warning).map(r=>`<div class="note" style="color:#8A2E1D">⚠ ${esc(r.brand)} ${esc(String(r.power))}W: ${esc(r.warning)}</div>`).join('');
-  const vocWarns = rows.filter((r,i)=>vocBad[i]).map(r=>`<div class="note" style="color:#8A2E1D">⚠ ${esc(r.brand)} ${esc(String(r.power))}W: جهد Voc للسلسلة ${f0(r.Voc)}V أعلى من أقصى جهد يتحمله الانفرتر (${CMP_MAX_VOC}V) — غير آمن، ومستبعد من تمييز أعلى Vmp.</div>`).join('');
+  const warns = rows.filter(r=>r.warning).map(r=>`<div class="note" style="color:#B0432C">⚠ ${esc(r.brand)} ${esc(String(r.power))}W: ${esc(r.warning)}</div>`).join('');
+  const vocWarns = rows.filter((r,i)=>vocBad[i]).map(r=>`<div class="note" style="color:#B0432C">⚠ ${esc(r.brand)} ${esc(String(r.power))}W: جهد Voc للسلسلة ${f0(r.Voc)}V أعلى من أقصى جهد يتحمله الانفرتر (${CMP_MAX_VOC}V) — غير آمن، ومستبعد من تمييز أعلى Vmp.</div>`).join('');
   const adminHint = adminData
     ? (admin ? `<div class="notice-row" style="margin-top:8px">${infoIcon(`التكلفة = تكلفة البنود المفعّلة قبل الضريبة · الهامش = السعر قبل الضريبة − التكلفة (بعد خصم الفئة والخصم الخاص الحاليين). ظاهرة لجلسة الأدمن فقط.`)}</div>` : '')
     : `<div style="margin-top:8px"><button type="button" class="btn ghost small" id="cmpUnlock">ⓘ معلومات إضافية</button></div>`;

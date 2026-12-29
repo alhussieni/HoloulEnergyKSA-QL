@@ -73,18 +73,18 @@
   function mount(root, cfg) {
     root.textContent = "";
     root.setAttribute("dir", "rtl");
-    var box = el("div", { style: "border:1px solid #d0d5dd;border-radius:8px;padding:12px;font-family:inherit" });
+    var box = el("div", { style: "border:1px solid #DEE7E4;border-radius:8px;padding:12px;font-family:inherit" });
     box.appendChild(el("div", { style: "font-weight:700;margin-bottom:8px" }, "وثيقة الهوية"));
     root.appendChild(box);
 
     if (!isIndividual(cfg.customerType)) {
-      box.appendChild(el("div", { style: "color:#667085" },
+      box.appendChild(el("div", { style: "color:#63736F" },
         "هذا العميل منشأة: السجل التجاري والرقم الضريبي في بيانات العميل، ولا حاجة لرقم هوية."));
       return;
     }
 
     var isAdmin = !!(cfg.getAdminToken && cfg.getAdminToken());
-    var statusLine = el("div", { style: "margin-bottom:8px;color:#344054" }, "جارٍ التحميل…");
+    var statusLine = el("div", { style: "margin-bottom:8px;color:#122436" }, "جارٍ التحميل…");
     var msg = el("div", { style: "margin-top:6px;min-height:1.2em;font-size:13px" });
     box.appendChild(statusLine);
 
@@ -92,7 +92,7 @@
 
     function say(text, bad) {
       msg.textContent = text || "";
-      msg.style.color = bad ? "#b42318" : "#067647";
+      msg.style.color = bad ? "#B0432C" : "#0B7A66";
     }
 
     async function refresh() {
@@ -174,8 +174,8 @@
       });
     }
 
-    docWrap = el("div", { style: "margin-top:10px;padding-top:8px;border-top:1px dashed #d0d5dd;display:none" });
-    docLine = el("div", { style: "margin-bottom:6px;color:#344054" }, "");
+    docWrap = el("div", { style: "margin-top:10px;padding-top:8px;border-top:1px dashed #DEE7E4;display:none" });
+    docLine = el("div", { style: "margin-bottom:6px;color:#122436" }, "");
     var docRow = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" });
     docFile = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp,application/pdf", style: "display:none" });
     docBtn = el("button", { type: "button" }, "إرفاق صورة الهوية");

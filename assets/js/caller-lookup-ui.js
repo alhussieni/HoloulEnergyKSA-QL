@@ -66,7 +66,7 @@
       api({ action: 'list-keys', token: tok() }).then(function (r) {
         listBox.textContent = '';
         listBox.appendChild(el('div', { style: 'font-weight:700;margin:8px 0 4px', text: r.is_admin ? 'كل الأجهزة المفعّلة' : 'أجهزتك المفعّلة' }));
-        if (!r.keys.length) listBox.appendChild(el('div', { style: 'font-size:13px;color:#555', text: 'لا توجد أجهزة بعد.' }));
+        if (!r.keys.length) listBox.appendChild(el('div', { style: 'font-size:13px;color:#63736F', text: 'لا توجد أجهزة بعد.' }));
         r.keys.forEach(function (k) {
           var used = k.last_used_at ? new Date(k.last_used_at).toLocaleString('ar-EG') : 'لم يُستخدم بعد';
           var row = el('div', { style: 'display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #DEE7E4;padding:6px 0;font-size:13px' });
@@ -95,7 +95,7 @@
       card.appendChild(el('div', { style: 'font-weight:700;color:#B0432C', text: '⚠ احفظ هذه البيانات الآن — المفتاح لن يظهر مرة أخرى' }));
       function field(title, value) {
         var row = el('div', { style: 'margin-top:8px' });
-        row.appendChild(el('div', { style: 'font-size:12px;color:#456', text: title }));
+        row.appendChild(el('div', { style: 'font-size:12px;color:#63736F', text: title }));
         var inp = el('input', { type: 'text', value: value, readOnly: true, style: INP });
         var cb = el('button', { type: 'button', text: 'نسخ', style: BTN2 + ';margin-top:4px' });
         cb.onclick = function () { copy(value, cb); };
@@ -114,7 +114,7 @@
       card.appendChild(steps);
 
       var tr = el('div', { style: 'margin-top:10px' });
-      tr.appendChild(el('div', { style: 'font-size:12px;color:#456', text: 'جرّب الآن برقم عميل مسجّل (بدون مكالمة):' }));
+      tr.appendChild(el('div', { style: 'font-size:12px;color:#63736F', text: 'جرّب الآن برقم عميل مسجّل (بدون مكالمة):' }));
       var pin = el('input', { type: 'tel', placeholder: '05xxxxxxxx', style: INP });
       var pbtn = el('button', { type: 'button', text: 'جرّب', style: BTN + ';margin-top:4px' });
       var pout = el('pre', { style: 'white-space:pre-wrap;font:13px Cairo,system-ui,sans-serif;margin:6px 0 0;background:#fff;border:1px solid #cde;border-radius:8px;padding:8px;display:none' });

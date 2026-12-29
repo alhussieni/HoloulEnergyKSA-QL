@@ -360,7 +360,7 @@ async function updatePrevLeadBox(){
   const latest = matches[0];
   const d = new Date(latest.created_at);
   box.style.display = 'block';
-  box.style.cssText = 'display:block;margin-top:10px;background:#FFF8E8;border:1px solid #F0DDA6;border-radius:9px;padding:9px 11px;font-size:12px';
+  box.style.cssText = 'display:block;margin-top:10px;background:#FCF3DE;border:1px solid #F0DDA6;border-radius:9px;padding:9px 11px;font-size:12px';
   box.innerHTML = `🕓 هذا الرقم مسجّل عليه ${matches.length} عرض${matches.length>1?'وض':''} سابق${matches.length>1?'ة':''} — آخرها بتاريخ ${d.toLocaleDateString('en-GB')} من <b>${latest.rep_display_name||'—'}</b><br>
     <button class="btn small" id="showPrevDetailsBtn" type="button" style="margin-top:6px">عرض التفاصيل الكاملة</button>
     <div id="prevLeadDetails" style="margin-top:8px;display:none"></div>`;
@@ -436,7 +436,7 @@ function applyCrmEditHandoff(){
   try{
     history.replaceState(null, '', location.pathname); // نشيل ?editquote=1 من الرابط
     const b = document.createElement('div');
-    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#0b6b3a;color:#fff;padding:9px 14px;text-align:center;font:600 13.5px Cairo,sans-serif;direction:rtl;cursor:pointer;';
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#0B7A66;color:#fff;padding:9px 14px;text-align:center;font:600 13.5px Cairo,sans-serif;direction:rtl;cursor:pointer;';
     b.textContent = '✏️ تم تحميل عرض ' + (h.refCode || '') + ' للعميل ' + (h.name || h.phone || '') + ' للتعديل — أي طباعة أو حفظ بعد التعديل هيتسجل كمراجعة جديدة (اضغط لإخفاء)';
     b.onclick = ()=>b.remove();
     document.addEventListener('DOMContentLoaded', ()=>document.body.appendChild(b));
