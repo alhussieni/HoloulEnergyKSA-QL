@@ -224,6 +224,7 @@ function renderIrrigationCalc(){
           </div>
         </div>
         ${(()=>{
+          // الدفعات للتوريد والتركيب فقط؛ غير كده سداد كامل
           const hasSupply = !!state.toggles.supply;
           const hasInstall = !!(state.toggles.civilworks || state.toggles.elecworks);
           if(hasSupply && hasInstall){
@@ -233,17 +234,10 @@ function renderIrrigationCalc(){
               <div><div class="p num">${fmt(q.finalTotal*0.3)} ﷼</div><div class="l">بعد زيارة الموقع وتحديد المساحات المطلوبة 30%</div></div>
               <div><div class="p num">${fmt(q.finalTotal*0.3)} ﷼</div><div class="l">بعد الأعمال المدنية وقبل توريد باقي المكونات 30%</div></div>
             </div>`;
-          } else if(hasInstall){
-            return `
-            <div class="pay3">
-              <div><div class="p num">${fmt(q.finalTotal*0.5)} ﷼</div><div class="l">عند الاتفاق 50%</div></div>
-              <div><div class="p num">${fmt(q.finalTotal*0.35)} ﷼</div><div class="l">مع الأعمال 35%</div></div>
-              <div><div class="p num">${fmt(q.finalTotal*0.15)} ﷼</div><div class="l">عند الانتهاء 15%</div></div>
-            </div>`;
           } else {
             return `
             <div class="pay3" style="grid-template-columns:1fr">
-              <div><div class="p num">${fmt(q.finalTotal)} ﷼ (100%)</div><div class="l">${hasSupply?'تُسدَّد كامل القيمة عند التوريد':'تُسدَّد كامل القيمة قبل التوريد'}</div></div>
+              <div><div class="p num">${fmt(q.finalTotal)} ﷼ (100%)</div><div class="l">${hasInstall?'سداد كامل مبلغ العرض':(hasSupply?'تُسدَّد كامل القيمة عند التوريد':'تُسدَّد كامل القيمة قبل التوريد')}</div></div>
             </div>`;
           }
         })()}
