@@ -173,6 +173,39 @@ const withFlags = (rows: any[]) => { const now = Date.now(); return rows.map((t)
 
 const TASK_SELECT = "*, customers(id, name, phone)";
 
+// ---------- أرقام لوحة المتابعة ----------
+// حالة العميل من صفقاته: أي صفقة منفذة = منفذ؛ عرض مفتوح = بيتفاوض؛ كلها مفقودة = مفقود. من غير صفقات = حالته المسجلة.
+// لو مسجل «تم الاتفاق/اتفقد» وصفقته لسه مفتوحة: بنسيبه على حالته ونطلّعه في «محتاج مراجعة».
+function dashboardStats(customers: any[], opps: any[]) {
+  const ids = new Set(customers.map((c) => c.id));
+  const deals = { won: { n: 0, value: 0 }, open: { n: 0, value: 0 }, lost: { n: 0, value: 0 }, later: { n: 0, value: 0 } };
+  const byCustomer: Record<string, string[]> = {};
+  for (const o of opps) {
+    if (!ids.has(o.customer_id)) continue;
+    const k = o.stage === "won" ? "won" : o.stage === "lost" ? "lost" : o.stage === "follow_up_later" ? "later" : "open";
+    deals[k].n++;
+    deals[k].value += Number(o.estimated_value) || 0;
+    (byCustomer[o.customer_id] ||= []).push(k);
+  }
+  const counts = { total: customers.length, won: 0, negotiating: 0, lost: 0, onHold: 0 };
+  const review: any[] = [];
+  for (const c of customers) {
+    const s = byCustomer[c.id] || [];
+    let state: string = c.status;
+    if (s.includes("won")) state = "won";
+    else if (s.includes("open")) {
+      if (c.status === "won" || c.status === "lost") review.push({ id: c.id, name: c.name || c.phone, status: c.status });
+      else if (c.status !== "on_hold") state = "negotiating";
+    } else if (s.includes("later")) state = "on_hold";
+    else if (s.length) state = "lost";
+    if (state === "won") counts.won++;
+    else if (state === "lost") counts.lost++;
+    else if (state === "negotiating") counts.negotiating++;
+    else if (state === "on_hold") counts.onHold++;
+  }
+  return { customers: counts, deals, review };
+}
+
 // ---------- سجل المكالمات ----------
 const CALL_RESULTS = ["رد", "لم يرد", "مشغول", "طلب إعادة الاتصال"];
 const ANSWERED = ["رد", "طلب إعادة الاتصال"]; // العميل رد على المكالمة
@@ -532,6 +565,22 @@ Deno.serve(async (req: Request) => {
         Object.assign(row, upd);
       }
       return json({ ok: true, region: row.region ?? null, city: row.city ?? null, district: row.district ?? null });
+    }
+
+    // ================= أرقام لوحة المتابعة (عملاء + صفقات) =================
+    if (a === "tasks-dashboard") {
+      if (!(isAdmin(w) || w.kind === "rep")) deny("غير مصرّح");
+      let cq = supabase.from("customers").select("id, name, phone, status").is("merged_into_id", null).limit(10000);
+      if (!isAdmin(w)) cq = cq.eq("assigned_to", w.username);
+      const customers = must(await cq) as any[];
+      // Supabase بيرجّع 1000 صف بحد أقصى في المرة
+      const opps: any[] = [];
+      for (let from = 0; ; from += 1000) {
+        const page = must(await supabase.from("opportunities").select("customer_id, stage, estimated_value").order("id").range(from, from + 999)) as any[];
+        opps.push(...page);
+        if (page.length < 1000) break;
+      }
+      return json({ ok: true, ...dashboardStats(customers, opps) });
     }
 
     // ================= اسم الوسيط/الشريك في بيانات العميل =================

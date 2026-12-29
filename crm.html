@@ -143,6 +143,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);bo
 .kpiGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px;}
 .stat{background:#fff;border:1px solid var(--line);border-inline-end:3px solid var(--teal);border-radius:10px;padding:12px 14px;}
 .stat.sun{border-inline-end-color:var(--sun);}
+.dashBar{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+.dashH{margin:0 0 6px;font-size:13px;color:var(--muted);}
 .stat.bad{border-inline-end-color:var(--bad);}
 .stat.supD{border-inline-end-color:var(--bad);} .stat.supD .v{color:var(--bad);}
 .stat.supC{border-inline-end-color:var(--good);} .stat.supC .v{color:var(--good);}
@@ -618,7 +620,12 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f
         <div id="dashTasksList"><div class="loadingNote">بيحمّل...</div></div>
         <div style="margin-top:8px"><button class="btn ghost small" id="dashTasksAll" type="button">كل المهام ←</button></div>
       </div>
+      <div class="dashBar"><span class="emptyNote" id="dashUpdated"></span><button class="btn ghost small" id="dashRefresh" type="button">🔄 تحديث</button></div>
+      <h4 class="dashH">العملاء</h4>
       <div class="kpiGrid" id="kpiGrid"></div>
+      <h4 class="dashH">الصفقات</h4>
+      <div class="kpiGrid" id="dealGrid"></div>
+      <div class="card" id="dashReview" style="display:none"><h3><span class="lbl">محتاج مراجعة: حالة العميل غير صفقته</span></h3><div id="dashReviewList"></div></div>
       <div class="panels">
         <div>
           <div class="card"><h3><span class="lbl">أسباب توقف التنفيذ (البلوكرز)</span></h3><div id="blockerBars"><div class="loadingNote">بيحمّل...</div></div></div>
@@ -3779,20 +3786,29 @@ async function loadDashTasks(){
     L.innerHTML = '<div class="emptyNote">تعذر تحميل المهام: ' + escapeHtml(e.message) + '</div>';
   }
 }
-async function loadDashboard(){
+let dashBusy = false, dashAgain = false;
+async function loadDashboard(silent){
+  if(dashBusy){ dashAgain = !silent || dashAgain; return; }
+  dashBusy = true;
   loadDashTasks();
   try{
-    const d = await crmApi('admin-crm-stats');
-    const sc = d.statusCounts || {};
+    const [d, x] = await Promise.all([crmApi('admin-crm-stats'), crmApi('tasks-dashboard')]);
+    const cu = x.customers, deals = x.deals;
     document.getElementById('kpiGrid').innerHTML = `
-      <div class="stat sun"><div class="v">${d.totalLeads}</div><div class="l">إجمالي العملاء المسجلين</div></div>
-      <div class="stat"><div class="v">${sc.negotiating||0}</div><div class="l">بيتفاوض دلوقتي</div></div>
-      <div class="stat"><div class="v">${sc.won||0}</div><div class="l">اتنفذوا (Won)</div></div>
-      <div class="stat bad"><div class="v">${sc.lost||0}</div><div class="l">اتفقدوا (Lost)</div></div>
-      <div class="stat sun"><div class="v">${d.conversionRate.toFixed(1)}%</div><div class="l">معدل التحويل</div></div>
+      <div class="stat sun"><div class="v">${cu.total}</div><div class="l">إجمالي العملاء المسجلين</div></div>
+      <div class="stat"><div class="v">${cu.negotiating}</div><div class="l">عرض مفتوح (بيتفاوض)</div></div>
+      <div class="stat"><div class="v">${cu.won}</div><div class="l">اتنفذوا (Won)</div></div>
+      <div class="stat bad"><div class="v">${cu.lost}</div><div class="l">اتفقدوا (Lost)</div></div>
+      <div class="stat sun"><div class="v">${(cu.total ? cu.won/cu.total*100 : 0).toFixed(1)}%</div><div class="l">معدل التحويل</div></div>
       <div class="stat"><div class="v">${fmtMoney(d.avgWonValue)}</div><div class="l">متوسط سعر العروض الناجحة</div></div>
       <div class="stat"><div class="v">${fmtMoney(d.avgLostValue)}</div><div class="l">متوسط سعر العروض المفقودة</div></div>
     `;
+    const dealTile = (k, label, cls) => `<div class="stat ${cls}"><div class="v">${deals[k].n}</div><div class="l">${label}</div><div class="l">${fmtMoney(Math.round(deals[k].value))} ريال</div></div>`;
+    document.getElementById('dealGrid').innerHTML = dealTile('won','صفقات منفذة','') + dealTile('open','عروض مفتوحة','sun') + dealTile('lost','صفقات مفقودة','bad') + (deals.later.n ? dealTile('later','متابعة لاحقًا','') : '');
+    document.getElementById('dashReview').style.display = x.review.length ? '' : 'none';
+    const rl = document.getElementById('dashReviewList');
+    rl.innerHTML = x.review.map(r=>`<div class="followRow" data-id="${r.id}"><span>${escapeHtml(r.name||'بدون اسم')}</span><span class="d">مسجل «${escapeHtml(labelOf(SETTINGS.statuses, r.status))}» وعنده عرض مفتوح</span></div>`).join('');
+    rl.querySelectorAll('.followRow').forEach(r=>r.addEventListener('click', ()=>openCustomer(r.dataset.id)));
     renderBars('blockerBars', d.blockerCounts, SETTINGS.blockerReasons);
     renderBars('priceBars', d.priceFeedbackCounts, SETTINGS.priceFeedback);
     document.getElementById('overdueCount').textContent = d.overdueFollowUps;
@@ -3803,8 +3819,21 @@ async function loadDashboard(){
     ]);
     renderFollowList('overdueList', ov.customers.filter(c=>c.status!=='won'&&c.status!=='lost'));
     renderFollowList('todayList', td.customers);
-  }catch(err){ toast('تعذر تحميل لوحة المتابعة: '+err.message); }
+    document.getElementById('dashUpdated').textContent = 'آخر تحديث: ' + new Date().toLocaleTimeString('ar-SA-u-nu-latn', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  }catch(err){ if(!silent) toast('تعذر تحميل لوحة المتابعة: '+err.message); }
+  finally{
+    dashBusy = false;
+    if(dashAgain){ dashAgain = false; loadDashboard(); }
+  }
 }
+/* تحديث تلقائي: كل دقيقة، وأول ما المستخدم يرجع للصفحة — بس لو اللوحة هي المفتوحة */
+function autoDashboard(){
+  if(document.visibilityState !== 'visible' || !SESSION || (SESSION.role !== 'admin' && SESSION.role !== 'rep')) return;
+  if(document.getElementById('view-dashboard').classList.contains('active')) loadDashboard(true);
+}
+setInterval(autoDashboard, 60000);
+document.addEventListener('visibilitychange', autoDashboard);
+document.getElementById('dashRefresh').addEventListener('click', ()=>loadDashboard());
 function renderBars(elId, counts, list){
   const el = document.getElementById(elId);
   const entries = Object.entries(counts||{}).sort((a,b)=>b[1]-a[1]);
