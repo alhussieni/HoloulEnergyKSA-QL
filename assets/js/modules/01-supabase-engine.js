@@ -26,12 +26,18 @@ LOGO_SRC = COMPANY.logoUrl || 'assets/logo.png';
 function companyShort(){ return COMPANY.shortName || COMPANY.name || ''; }
 function companyBrand(){ return COMPANY.nameEn || COMPANY.shortName || COMPANY.name || ''; }
 function companyWaNumber(){ return String(COMPANY.whatsapp || '').replace(/\D/g,'') || '966561274344'; }
+/* رقم الجوال من الشمال لليمين حتى لا تنقلب علامة + داخل النص العربي */
+function companyPhoneHtml(){
+  let p = String(COMPANY.phone || '').trim();
+  if(p.endsWith('+')) p = '+' + p.slice(0,-1).trim(); // القيمة محفوظة أحيانًا والعلامة في آخرها
+  return '<bdi dir="ltr">' + esc(p) + '</bdi>';
+}
 /* سطور التواصل في أسفل عرض السعر */
 function companyContactHtml(){
   const lines = [];
   if(COMPANY.email) lines.push(esc(COMPANY.email));
   if(COMPANY.website) lines.push(esc(COMPANY.website));
-  if(COMPANY.phone) lines.push('<span class="num">' + esc(COMPANY.phone) + '</span>');
+  if(COMPANY.phone) lines.push('<span class="num">' + companyPhoneHtml() + '</span>');
   return lines.join('<br>');
 }
 /* الترويسة الثابتة في index.html (اللوجو/الاسم/زر الاتصال والواتساب/عنوان الصفحة) */

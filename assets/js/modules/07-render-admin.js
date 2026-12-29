@@ -1294,7 +1294,7 @@ function renderCartQuoteDocument(){
           <div>
             <div style="font-family:'Cairo',sans-serif;font-weight:800;font-size:16px">${esc(companyShort())}</div>
             <div style="font-size:10px;color:var(--muted);margin-top:2px">${[COMPANY.crNumber?'الرقم الوطني الموحد: '+esc(COMPANY.crNumber):'', COMPANY.commercialReg?'السجل التجاري: '+esc(COMPANY.commercialReg):'', COMPANY.vatNumber?'الرقم الضريبي: '+esc(COMPANY.vatNumber):''].filter(Boolean).join(' · ')}</div>
-            <div style="font-size:11px;color:var(--muted);margin-top:1px">${esc(companyBrand())}${COMPANY.phone?' · '+esc(COMPANY.phone):''}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:1px">${esc(companyBrand())}${COMPANY.phone?' · '+companyPhoneHtml():''}</div>
           </div>
         </div>
         <div>

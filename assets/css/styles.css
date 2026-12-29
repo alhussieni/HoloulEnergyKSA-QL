@@ -935,3 +935,44 @@ html.embed-mode body{ padding-top:0; }
   .detail-actions-row{flex-direction:column;}
   .detail-cta .detail-actions-row>*{flex:0 0 auto;min-height:48px;}
 }
+
+/* ===== ألوان عرض السعر المطبوع وملف PDF (60:30:10): أبيض/رملي أساس، كحلي للعناوين،
+   ذهبي للسعر النهائي والتنبيه فقط. القسمان متطابقان: الطباعة و .pdf-compact ===== */
+@media print{
+#quotePrintArea *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+#quotePrintArea .card{border-color:#DEE7E4!important;}
+#quotePrintArea .quote-banner{background:#fff!important;border-top:5px solid var(--night)!important;}
+#quotePrintArea #bannerCompanyName,#quotePrintArea #bannerName{color:var(--night)!important;}
+#quotePrintArea .card h3{color:var(--night)!important;}
+#quotePrintArea .card h3::before{background:var(--night)!important;}
+#quotePrintArea table.bom th{background:var(--night)!important;color:#fff!important;border-bottom:0!important;}
+#quotePrintArea table.bom td{border-bottom-color:var(--line)!important;}
+#quotePrintArea table.bom tbody tr:nth-child(even) td{background:var(--sand)!important;}
+#quotePrintArea table.bom td.bom-label{color:var(--night)!important;}
+#quotePrintArea .totalbar{background:var(--night)!important;box-shadow:none!important;}
+#quotePrintArea .totalbar .lbl{color:#fff!important;}
+#quotePrintArea .totalbar .big{color:var(--sun-2)!important;}
+#quotePrintArea .pay3 .p{color:var(--night)!important;}
+#quotePrintArea .note{background:var(--sand)!important;border-color:var(--line)!important;}
+#quotePrintArea .legal-note{color:var(--sun-dark)!important;background:var(--sun-tint)!important;border-inline-start:3px solid var(--sun)!important;border-radius:6px;padding:5px 10px!important;}
+#quotePrintArea .support-note{background:var(--sand)!important;border-color:var(--line)!important;color:var(--night)!important;}
+}
+.pdf-compact *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.pdf-compact .card{border-color:#DEE7E4!important;}
+.pdf-compact .quote-banner{background:#fff!important;border-top:5px solid var(--night)!important;}
+.pdf-compact #bannerCompanyName,.pdf-compact #bannerName{color:var(--night)!important;}
+.pdf-compact .card h3{color:var(--night)!important;}
+.pdf-compact .card h3::before{background:var(--night)!important;}
+.pdf-compact table.bom th{background:var(--night)!important;color:#fff!important;border-bottom:0!important;}
+.pdf-compact table.bom td{border-bottom-color:var(--line)!important;}
+.pdf-compact table.bom tbody tr:nth-child(even) td{background:var(--sand)!important;}
+.pdf-compact table.bom td.bom-label{color:var(--night)!important;}
+.pdf-compact .totalbar{background:var(--night)!important;box-shadow:none!important;}
+.pdf-compact .totalbar .lbl{color:#fff!important;}
+.pdf-compact .totalbar .big{color:var(--sun-2)!important;}
+.pdf-compact .pay3 .p{color:var(--night)!important;}
+.pdf-compact .note{background:var(--sand)!important;border-color:var(--line)!important;}
+.pdf-compact .legal-note{color:var(--sun-dark)!important;background:var(--sun-tint)!important;border-inline-start:3px solid var(--sun)!important;border-radius:6px;padding:5px 10px!important;}
+.pdf-compact .support-note{background:var(--sand)!important;border-color:var(--line)!important;color:var(--night)!important;}
+/* html2canvas يقطّع الحروف العربية لو فيه تباعد بين الحروف */
+.pdf-compact, .pdf-compact *{letter-spacing:normal!important;}

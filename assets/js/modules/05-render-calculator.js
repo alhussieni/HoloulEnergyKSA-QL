@@ -135,7 +135,7 @@ function renderIrrigationCalc(){
           <div>
             <div id="bannerCompanyName" style="font-family:'Cairo',sans-serif;font-weight:800;font-size:16px">${esc(companyShort())}</div>
             <div style="font-size:10px;color:var(--muted);margin-top:2px">${[COMPANY.crNumber?'الرقم الوطني الموحد: '+esc(COMPANY.crNumber):'', COMPANY.commercialReg?'السجل التجاري: '+esc(COMPANY.commercialReg):'', COMPANY.vatNumber?'الرقم الضريبي: '+esc(COMPANY.vatNumber):''].filter(Boolean).join(' · ')}</div>
-            <div style="font-size:11px;color:var(--muted);margin-top:1px">${esc(companyBrand())}${COMPANY.phone?' · '+esc(COMPANY.phone):''}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:1px">${esc(companyBrand())}${COMPANY.phone?' · '+companyPhoneHtml():''}</div>
           </div>
         </div>
         <div>
@@ -204,7 +204,7 @@ function renderIrrigationCalc(){
                 <td>${i+1}</td>
                 <td class="bom-label">${it.label}${it.key==='panel' ? panelDatasheetLinkForIdx(state.panelIdx) : ''}</td>
                 <td style="font-size:11.5px;color:var(--muted)">${it.type}</td>
-                <td style="font-size:11.5px">${it.qty}</td>
+                <td style="font-size:11.5px">${showQty(it.qty)}</td>
                 <td style="font-size:11.5px">${it.warranty}</td>
                 ${noteTd(it.key||it.label)}
               </tr>`).join('')}
@@ -291,7 +291,7 @@ function renderQuoteHeaderBanner(){
       <div>
         <div id="bannerCompanyName" style="font-family:'Cairo',sans-serif;font-weight:800;font-size:16px">${esc(companyShort())}</div>
         <div style="font-size:10px;color:var(--muted);margin-top:2px">${[COMPANY.crNumber?'الرقم الوطني الموحد: '+esc(COMPANY.crNumber):'', COMPANY.commercialReg?'السجل التجاري: '+esc(COMPANY.commercialReg):'', COMPANY.vatNumber?'الرقم الضريبي: '+esc(COMPANY.vatNumber):''].filter(Boolean).join(' · ')}</div>
-        <div style="font-size:11px;color:var(--muted);margin-top:1px">${esc(companyBrand())}${COMPANY.phone?' · '+esc(COMPANY.phone):''}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:1px">${esc(companyBrand())}${COMPANY.phone?' · '+companyPhoneHtml():''}</div>
       </div>
     </div>
     <div>
@@ -325,6 +325,8 @@ function renderStickyTotalBar(finalTotal){
   </div>`;
 }
 
+// العرض فقط: "#12#" تظهر "12" (القيمة المحفوظة لا تتغير)
+function showQty(qtyStr){ return String(qtyStr==null?'':qtyStr).replace(/#\s*(-?\d+(?:\.\d+)?)\s*#/g,'$1'); }
 // BOM qty strings come as "#12#" (a short-headline convention) — pull out
 // the bare number so an editable quantity field can be pre-filled with it.
 function bomQtyNum(qtyStr){
@@ -344,7 +346,7 @@ function renderEditableQtyCell(key, calcQty, overrideVal, autoQty){
     ${isOverridden
       ? `<button type="button" class="btn ghost small" data-qtyreset="${key}" title="رجوع للكمية المحسوبة تلقائيًا" style="padding:2px 7px;font-size:10.5px;white-space:nowrap">↺ ${autoQty ?? calcQty}</button>`
       : `<span style="font-size:9.5px;color:var(--muted);white-space:nowrap">تلقائي</span>`}
-  </div><span class="qty-print-fallback">#${current}#</span>`;
+  </div><span class="qty-print-fallback">${current}</span>`;
 }
 function renderQuoteBomAndTotal(q, introText, qtyEdit){
   const editableKeys = (qtyEdit && qtyEdit.keys) || [];
@@ -364,7 +366,7 @@ function renderQuoteBomAndTotal(q, introText, qtyEdit){
         ${q.items.map((it,i)=>`
           <tr class="${it.on===false?'off':''}"><td>${i+1}</td><td class="bom-label">${it.label}${it.key==='panel' ? panelDatasheetLinkForIdx(state.offgrid?.panelIdx ?? state.ongrid?.panelIdx) : ''}</td>
             <td style="font-size:11.5px;color:var(--muted)">${it.type}</td>
-            <td style="font-size:11.5px">${(it.on!==false && editableKeys.includes(it.key)) ? renderEditableQtyCell(it.key, bomQtyNum(it.qty), overrides[it.key], autoQty[it.key]) : it.qty}</td>
+            <td style="font-size:11.5px">${(it.on!==false && editableKeys.includes(it.key)) ? renderEditableQtyCell(it.key, bomQtyNum(it.qty), overrides[it.key], autoQty[it.key]) : showQty(it.qty)}</td>
             <td style="font-size:11.5px">${it.warranty}</td>${noteTd(it.key||it.label)}</tr>`).join('')}
       </tbody>
     </table>
