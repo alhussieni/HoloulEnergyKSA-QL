@@ -4186,7 +4186,7 @@ function qpPaymentHtml(fq, toggles){
   const P = (v, l) => `<div><div class="p num">${qpFmt(v)} ﷼</div><div class="l">${l}</div></div>`;
   const T = fq.finalTotal;
   if(hasSupply && hasInstall) return `<div class="pay3">${P(T*0.4,'دفعة مقدمة 40%')}${P(T*0.3,'بعد زيارة الموقع وتحديد المساحات المطلوبة 30%')}${P(T*0.3,'بعد الأعمال المدنية وقبل توريد باقي المكونات 30%')}</div>`;
-  return `<div class="pay3" style="grid-template-columns:1fr"><div><div class="p num">${qpFmt(T)} ﷼ (100%)</div><div class="l">${hasInstall?'سداد كامل مبلغ العرض':(hasSupply?'تُسدَّد كامل القيمة عند التوريد':'تُسدَّد كامل القيمة قبل التوريد')}</div></div></div>`;
+  return `<div class="pay3" style="grid-template-columns:1fr"><div><div class="p">${hasInstall?'سداد كامل مبلغ العرض':(hasSupply?'تُسدَّد كامل القيمة عند التوريد':'تُسدَّد كامل القيمة قبل التوريد')}</div></div></div>`;
 }
 function buildCustomerQuoteHtml(q, c){
   const fq = qpFrozen(q);

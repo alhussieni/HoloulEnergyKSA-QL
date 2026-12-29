@@ -237,7 +237,7 @@ function renderIrrigationCalc(){
           } else {
             return `
             <div class="pay3" style="grid-template-columns:1fr">
-              <div><div class="p num">${fmt(q.finalTotal)} ﷼ (100%)</div><div class="l">${hasInstall?'سداد كامل مبلغ العرض':(hasSupply?'تُسدَّد كامل القيمة عند التوريد':'تُسدَّد كامل القيمة قبل التوريد')}</div></div>
+              <div><div class="p">${hasInstall?'سداد كامل مبلغ العرض':(hasSupply?'تُسدَّد كامل القيمة عند التوريد':'تُسدَّد كامل القيمة قبل التوريد')}</div></div>
             </div>`;
           }
         })()}
