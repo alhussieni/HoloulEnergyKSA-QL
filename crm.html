@@ -883,6 +883,8 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#fff5f
     <label>الاسم</label><input type="text" id="newName">
     <label>رقم الهاتف / واتساب</label><input type="text" id="newPhone" required>
     <div id="newGeo"></div>
+    <label>مصدر العميل</label><select id="newSource"></select>
+    <div id="newBroker" style="display:none"></div>
     <label>المندوب المسؤول</label><input type="text" id="newRep">
     <div class="errMsg" id="newErr"></div>
     <div class="saveBar"><div></div><div class="right"><button class="btn" id="newSaveBtn">حفظ</button></div></div>
@@ -4621,7 +4623,7 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
       <div><label>نوع العميل</label><select id="f_ctype">${optHtml(SETTINGS.customerTypes, c.customer_type==='فرد'?'individual':c.customer_type)}</select></div>
       <div><label>التصنيف</label><select id="f_classif">${optHtml(SETTINGS.classifications, c.classification)}</select></div>
       <div><label>مصدر العميل</label><select id="f_lead_source">${optHtml(SETTINGS.leadSources, c.lead_source)}</select></div>
-      ${canMerge ? '<div><label>🤝 الوسيط اللي جابه</label><select id="f_broker" disabled><option value="">بيحمّل...</option></select></div>' : ''}
+      <div id="f_broker" style="display:none"></div>
       <div><label>المندوب المسؤول</label><input type="text" id="f_rep" value="${c.assigned_rep||'— غير معيّن —'}" disabled title="نقل العميل لمندوب آخر بيتم من شاشة توزيع العملاء (أدمن / مدير)"></div>
       <div id="f_geo" style="grid-column:1/-1;"></div>
     </div>
@@ -4823,22 +4825,13 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
     m.querySelector('#stallReasonGroup').style.display = won ? 'none' : '';
     m.querySelector('#stallNotesGroup').style.display = won ? 'none' : '';
   });
-  // ربط العميل بالوسيط (أدمن فقط)
-  let brokerOrig = null, brokerReady = false;
-  const brokerSel = m.querySelector('#f_broker');
-  if(brokerSel){
-    crmApi('brokers-customer-link', {customerId: c.id}).then(d=>{
-      brokerOrig = d.brokerId ? String(d.brokerId) : '';
-      brokerSel.innerHTML = '<option value="">— بدون وسيط —</option>' + (d.brokers||[]).map(b=>
-        `<option value="${b.id}" ${String(b.id)===brokerOrig?'selected':''}>${escapeHtml(b.name)}${b.broker_type==='intermediary'?' (وسيط)':''}${b.active?'':' — موقوف'}</option>`).join('');
-      brokerSel.disabled = false; brokerReady = true;
-    }).catch(()=>{ brokerSel.innerHTML = '<option value="">تعذر تحميل الوسطاء</option>'; });
-  }
+  // اسم الوسيط/الشريك — يظهر بس لو المصدر «شريك/وسيط»
+  const broker = brokerField(m.querySelector('#f_broker'), m.querySelector('#f_lead_source'), c.id);
   m.querySelector('#saveCustBtn').addEventListener('click', async ()=>{
     try{
-      if(brokerSel && brokerReady && brokerSel.value !== brokerOrig){
-        await crmApi('brokers-set-customer', {customerId: c.id, brokerId: brokerSel.value ? Number(brokerSel.value) : null});
-      }
+      if(broker.missing()){ toast('اختار اسم الوسيط / الشريك (أو «غير معروف»)'); return; }
+      const unlink = c.lead_source === 'partner' && m.querySelector('#f_lead_source').value !== 'partner' && broker.linked();
+      if(unlink && !confirm('العميل مربوط بوسيط/شريك. تغيير المصدر هيشيل الربط. تكمل؟')) return;
       const fields = {
         name: m.querySelector('#f_name').value.trim(),
         phone: m.querySelector('#f_phone').value.trim(),
@@ -4861,6 +4854,8 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
       }
       await crmApi('admin-crm-update', {customerId:c.id, fields});
       await crmApi('tasks-geo-set', Object.assign({customerId:c.id}, geo.get()));
+      const link = unlink ? {brokerId:null, unknown:false} : broker.change();
+      if(link) await crmApi('tasks-broker-set', Object.assign({customerId:c.id}, link));
       await crmApi('address-set', {customerId:c.id, address:{
         short_code: m.querySelector('#a_short').value, building_no: m.querySelector('#a_bld').value,
         street: m.querySelector('#a_street').value, district: m.querySelector('#a_district').value,
@@ -4963,7 +4958,35 @@ function renderCustomerModal(c, quotes, interactions, contacts, sites, opportuni
 }
 
 /* ============ NEW LEAD ============ */
-let newGeoPicker = null;
+let newGeoPicker = null, newBrokerField = null;
+
+/* خانة اسم الوسيط/الشريك: تظهر لما مصدر العميل = partner */
+function brokerField(host, sourceSel, customerId){
+  host.innerHTML = '<label>اسم الوسيط / الشريك</label><select disabled><option value="">بيحمّل...</option></select>';
+  const sel = host.querySelector('select');
+  let ready = false, loading = false, orig = '';
+  const load = () => {
+    if(ready || loading) return; loading = true;
+    crmApi('tasks-broker-get', customerId ? {customerId} : {}).then(d => {
+      orig = d.brokerId ? String(d.brokerId) : (d.unknown ? 'unknown' : '');
+      sel.innerHTML = '<option value="">— اختر —</option><option value="unknown">غير معروف</option>' + (d.brokers||[]).map(b => '<option value="'+b.id+'">'+escapeHtml(b.name)+'</option>').join('');
+      sel.value = orig; sel.disabled = false; ready = true;
+    }).catch(() => { sel.innerHTML = '<option value="">تعذر تحميل الأسماء</option>'; }).finally(() => { loading = false; });
+  };
+  const isPartner = () => sourceSel.value === 'partner';
+  const show = () => { host.style.display = isPartner() ? '' : 'none'; if(isPartner()) load(); };
+  sourceSel.onchange = show;
+  show();
+  // العميل الحالي: نحمّل الربط حتى لو الخانة مخفية، عشان تغيير المصدر يعرف يشيله
+  if(customerId) load();
+  const link = () => ({brokerId: sel.value && sel.value !== 'unknown' ? Number(sel.value) : null, unknown: sel.value === 'unknown'});
+  return {
+    missing: () => isPartner() && ready && !sel.value,
+    linked: () => ready && !!orig,
+    change: () => isPartner() && ready && sel.value !== orig ? link() : null,
+    value: () => isPartner() && ready && sel.value ? link() : {brokerId:null, unknown:false},
+  };
+}
 const geoDistricts = () => crmApi('tasks-geo-districts').then(d => d.districts || {}).catch(() => ({}));
 const newOverlay = document.getElementById('newOverlay');
 document.getElementById('newLeadBtn').addEventListener('click', ()=>{
@@ -4971,6 +4994,8 @@ document.getElementById('newLeadBtn').addEventListener('click', ()=>{
   document.getElementById('newPhone').value='';
   const gh = document.getElementById('newGeo'); gh.textContent = '';
   newGeoPicker = HoloulGeo.picker(gh, {districts:geoDistricts()});
+  const src = document.getElementById('newSource'); src.innerHTML = optHtml(SETTINGS.leadSources);
+  newBrokerField = brokerField(document.getElementById('newBroker'), src, null);
   document.getElementById('newRep').value= SESSION.role==='rep' ? SESSION.displayName : '';
   document.getElementById('newErr').textContent='';
   newOverlay.classList.add('show');
@@ -4981,7 +5006,10 @@ document.getElementById('newSaveBtn').addEventListener('click', async ()=>{
   const phone = document.getElementById('newPhone').value.trim();
   const errEl = document.getElementById('newErr');
   if(!phone){ errEl.textContent='رقم الهاتف مطلوب'; return; }
+  if(newBrokerField.missing()){ errEl.textContent='اختار اسم الوسيط / الشريك (أو «غير معروف»)'; return; }
   try{
+    const leadSource = document.getElementById('newSource').value;
+    const link = newBrokerField.value();
     const geo = newGeoPicker.get();
     const made = await crmApi('admin-crm-create-customer', {
       name: document.getElementById('newName').value.trim(),
@@ -4990,8 +5018,9 @@ document.getElementById('newSaveBtn').addEventListener('click', async ()=>{
     });
     // عميل موجود قبل كده: ما نمسحش مكانه بخانات فاضية
     if(made.customer && !made.existing && (geo.region || geo.city)) await crmApi('tasks-geo-set', Object.assign({customerId:made.customer.id}, geo)).catch(e => toast(e.message));
+    if(made.customer && !made.existing && leadSource) await crmApi('tasks-broker-set', Object.assign({customerId:made.customer.id, leadSource}, link)).catch(e => toast(e.message));
     newOverlay.classList.remove('show');
-    toast('اتضاف العميل ✅');
+    toast(made.existing ? 'العميل مسجّل عندك بالفعل' : 'اتضاف العميل ✅');
     loadCustomers(); loadDashboard();
   }catch(err){ errEl.textContent = err.message; }
 });

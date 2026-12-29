@@ -534,6 +534,37 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, region: row.region ?? null, city: row.city ?? null, district: row.district ?? null });
     }
 
+    // ================= اسم الوسيط/الشريك في بيانات العميل =================
+    // (brokers-api للأدمن بس؛ هنا المندوب يختار الاسم لعملائه من غير أي بيانات تانية عن الوسيط)
+    if (a === "tasks-broker-get" || a === "tasks-broker-set") {
+      if (!(isAdmin(w) || w.kind === "rep")) deny("غير مصرّح");
+      let c: any = null;
+      if (body.customerId) {
+        c = must(await supabase.from("customers").select("id, name, phone, assigned_to, broker_id, broker_unknown, lead_source").eq("id", intId(body.customerId, "العميل")).maybeSingle());
+        if (!c) bad("العميل غير موجود");
+        if (!(isAdmin(w) || c.assigned_to === w.username)) deny("غير مصرّح بتعديل بيانات العميل ده");
+      }
+      if (a === "tasks-broker-get") {
+        const rows = must(await supabase.from("brokers").select("id, name, active").order("name").limit(2000)) as any[];
+        const brokers = rows.filter((b) => b.active || b.id === c?.broker_id).map((b) => ({ id: b.id, name: b.name }));
+        return json({ ok: true, brokers, brokerId: c?.broker_id ?? null, unknown: !!c?.broker_unknown });
+      }
+      if (!c) bad("العميل غير موجود");
+      const bid = optId(body.brokerId, "الوسيط");
+      let brokerName: string | null = null;
+      if (bid !== null) {
+        const br = must(await supabase.from("brokers").select("id, name, active").eq("id", bid).maybeSingle()) as any;
+        if (!br || (!br.active && bid !== c.broker_id)) bad("الوسيط غير موجود أو موقوف");
+        brokerName = br.name;
+      }
+      const upd: Record<string, unknown> = { broker_id: bid, broker_unknown: bid === null && body.unknown === true, updated_at: new Date().toISOString() };
+      const source = str(body.leadSource, 60);
+      if (source) upd.lead_source = source;
+      must(await supabase.from("customers").update(upd).eq("id", c.id));
+      if (bid !== c.broker_id) await logAudit(w, "update", "customer", c.id, c.name || c.phone, { broker_id: c.broker_id }, { broker_id: bid, broker: brokerName });
+      return json({ ok: true, brokerId: bid });
+    }
+
     // ================= سجل المكالمات =================
     if (typeof a === "string" && a.startsWith("tasks-call-") && !hasOwnTasks(w)) deny("سجل المكالمات غير متاح لحسابك");
 
