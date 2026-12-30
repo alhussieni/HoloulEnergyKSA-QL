@@ -1025,7 +1025,7 @@ async function crmApi(action, payload={}){
   });
   let data;
   try{ data = await res.json(); } catch(e){ throw new Error("رد غير متوقع من السيرفر"); }
-  if(data.error){ throw new Error(data.error); }
+  if(data.error){ const er = new Error(data.error); er.code = data.code; throw er; }
   if(data.seller && INVOICE_ACTIONS.has(action)) applySeller(data.seller); // مصدر واحد: بيانات البائع من السيرفر
   return data;
 }
@@ -6727,6 +6727,8 @@ function supCss(){
     .sup-banner.ok{background:var(--good-tint,#E7F8F4);border-color:#BDE9DF;}
     .sup-banner.lock{background:#FCF3DE;border-color:#F0DDA6;}
     .sup-line{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;}
+    .sup-cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin:8px 0;}
+    .sup-cmp th,.sup-cmp td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:right;}
     .sup-head{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;}
     .sup-bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0;}
     .sup-bar i{display:block;height:100%;background:var(--teal,#0FA98D);}
@@ -6738,6 +6740,90 @@ function supCss(){
     .sup-ev{font-size:12px;color:var(--muted);padding:3px 0;border-bottom:1px dashed var(--line);}
   `;
   document.head.appendChild(st);
+}
+// عرض السعر المعتمد للمشروع: مقارنة "في العرض / المخطط / المتسلم" + استيراد البنود
+function supQuoteHtml(d, isAdmin, locked){
+  const opts = (d.quotes||[]).map(q=>`<option value="${q.id}" ${d.quote && d.quote.id===q.id?'selected':''}>${escapeHtml(q.ref||('#'+q.id))} · ${escapeHtml(q.date)} · ${fmtMoney(q.total)} ﷼</option>`).join('');
+  const picker = `<div class="sup-add"><select id="supQuoteSel" style="flex:1;min-width:180px;">${opts}</select><button class="btn small" id="supQuoteLink">${d.quote?'تغيير العرض':'ربط العرض'}</button></div>`;
+  if(!d.quote){
+    if(!(d.quotes||[]).length) return '<div class="sup-banner">لا يوجد عرض سعر محفوظ لهذا العميل — الكميات المخططة بتتسجل يدويًا بدون مقارنة.</div>';
+    return `<div class="sup-banner">⚠️ المشروع غير مربوط بعرض سعر. اختار العرض المعتمد عشان الكميات تتحسب منه.${picker}</div>`;
+  }
+  const rows = (d.compare||[]).map(r=>{
+    const st = r.over ? `<span class="tag warn">${r.outside?'خارج العرض':'زيادة '+(r.planned-r.quoteQty)}</span>`
+      : r.flex ? '<span class="emptyNote">تقريبي</span>'
+      : r.quoteQty==null ? '<span class="emptyNote">بدون كمية محددة</span>'
+      : r.planned < r.quoteQty ? `<span class="emptyNote">ناقص ${r.quoteQty-r.planned}</span>` : '<span class="tag good">مطابق</span>';
+    return `<tr><td>${escapeHtml(r.label)}</td><td>${escapeHtml(r.quoteText||'—')}</td><td>${r.planned}</td><td>${r.delivered}</td><td>${st}</td></tr>`;
+  }).join('');
+  return `<div class="sup-line"><div class="sup-head"><div><b>العرض المعتمد:</b> <bdi dir="ltr">${escapeHtml(d.quote.ref||('#'+d.quote.id))}</bdi> <span class="emptyNote">${escapeHtml(d.quote.date)} · ${fmtMoney(d.quote.total)} ﷼</span></div>
+    ${!locked ? '<button class="btn ghost small" id="supImportBtn">📥 استيراد بنود العرض</button>' : ''}</div>
+    <div style="overflow-x:auto;"><table class="sup-cmp"><thead><tr><th>البند</th><th>في العرض</th><th>المخطط</th><th>المتسلم</th><th>الحالة</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div id="supImport" class="hidden"></div>
+    ${isAdmin && (d.quotes||[]).length>1 ? picker : ''}</div>`;
+}
+// إضافة بند؛ لو زاد عن العرض الأدمن يكتب السبب
+async function supAddLineApi(payload){
+  try{ return await crmApi('supply-add-line', payload); }
+  catch(e){
+    if(e.code !== 'OVER_QUOTE_REASON') throw e;
+    const reason = prompt(e.message); if(!reason || !reason.trim()) throw new Error('لم تتم الإضافة: السبب مطلوب');
+    return crmApi('supply-add-line', Object.assign({}, payload, {overReason: reason}));
+  }
+}
+async function supImport(box, d, project, refresh){
+  const f = box.querySelector('#supImport');
+  if(!f.classList.contains('hidden')){ f.classList.add('hidden'); return; }
+  f.classList.remove('hidden'); f.innerHTML = '<div class="emptyNote">جارٍ تحميل الكتالوج…</div>';
+  try{ if(!SUP_CATALOG) SUP_CATALOG = await crmApi('supply-catalog', {}); }catch(e){ f.innerHTML = `<div class="emptyNote">${escapeHtml(e.message)}</div>`; return; }
+  const ref = String(d.quote.ref||''), norm = s=>String(s||'').toLowerCase().replace(/\s+/g,'').replace(/(^|\D)0+(\d)/g,'$1$2');
+  const prods = SUP_CATALOG.products||[], panels = SUP_CATALOG.panels||[];
+  const todo = (d.compare||[]).filter(r=>!r.outside && r.quoteQty!=null && r.planned < r.quoteQty);
+  if(!todo.length){ f.innerHTML = '<div class="emptyNote">كل بنود العرض مضافة بالفعل.</div>'; return; }
+  const choices = r=>{
+    const opt = (v,t,sel)=>`<option value="${escapeHtml(v)}" ${sel?'selected':''}>${escapeHtml(t)}</option>`;
+    const custom = opt('c', 'بند بالكمية: '+r.label, false);
+    if(r.key==='panel') return opt('','-- اختر اللوح --') + panels.map(p=>opt(`g|${p.brand}|${p.power}`, `${p.brand} ${p.power}W`, norm(ref).includes(norm('-'+p.brand+p.power+'-')))).join('');
+    const catOf = {inverter:['pump','hybrid','ongrid','offgrid'], battery:['lithium_battery'], combiner:['combiner_box'], mc4:['cables'], dc_cable:['cables'], reactor:['reactor']}[r.key];
+    if(!catOf) return custom;
+    let list = prods.filter(p=>catOf.includes(p.category));
+    if(r.key==='mc4') list = list.filter(p=>/mc4/i.test(p.name_ar||''));
+    if(r.key==='dc_cable') list = list.filter(p=>!/mc4/i.test(p.name_ar||''));
+    const kw = (ref.match(/(\d+(?:\.\d+)?)\s*KW/i)||[])[1], box_ = (r.label.match(/box\s*(\d+)/i)||[])[1];
+    let picked = false;
+    const best = p=>{
+      const n = p.name_ar||''; let ok = false;
+      if(r.key==='inverter') ok = kw && new RegExp('(^|[^\\d.])'+kw.replace('.','\\.')+'\\s*KW','i').test(n) && p.category===(/-P-/.test(ref)?'pump':p.category);
+      else if(r.key==='combiner') ok = box_ && Number((n.match(/(\d+)\s*$/)||[])[1])===Number(box_);
+      else if(r.key==='mc4') ok = /single/i.test(n);
+      else if(r.key==='dc_cable') ok = true;
+      if(ok && !picked){ picked = true; return true; } return false;
+    };
+    const body = list.map(p=>opt('p|'+p.product_code, p.name_ar||p.product_code, best(p))).join('');
+    return opt('','-- اختر الصنف --') + body + (r.key==='inverter'||r.key==='battery' ? '' : custom);
+  };
+  f.innerHTML = todo.map((r,i)=>`<div class="sup-add" data-imp="${i}"><label style="display:flex;gap:6px;align-items:center;min-width:170px;margin:0;"><input type="checkbox" checked style="width:auto;"> ${escapeHtml(r.label)}</label>
+      <select style="flex:1;min-width:180px;">${choices(r)}</select><input type="number" min="1" step="1" value="${r.quoteQty-r.planned}" style="max-width:90px;"></div>`).join('')
+    + '<button class="btn small" id="supImpSave" style="margin-top:8px;">إضافة البنود المحددة</button><div class="emptyNote">راجع الموديل المختار لكل بند قبل الإضافة.</div>';
+  f.querySelector('#supImpSave').addEventListener('click', async ev=>{
+    const picked = [...f.querySelectorAll('[data-imp]')].filter(row=>row.querySelector('input[type=checkbox]').checked)
+      .map(row=>({ r: todo[Number(row.dataset.imp)], v: row.querySelector('select').value, q: Number(row.querySelector('input[type=number]').value) }));
+    const missing = picked.find(x=>!x.v);
+    if(!picked.length || missing){ alert(missing ? 'اختر الصنف لبند: '+missing.r.label : 'حدد بند واحد على الأقل'); return; }
+    ev.target.disabled = true;
+    let done = 0;
+    try{
+      for(const x of picked){
+        const [k,a,b] = x.v.split('|'), payload = { projectId: project.id, plannedQty: x.q };
+        if(k==='g') Object.assign(payload, {kind:'panel', brand:a, power:Number(b)});
+        else if(k==='p') Object.assign(payload, {kind:'product', productCode:a});
+        else Object.assign(payload, {kind:'custom', name:x.r.label});
+        await supAddLineApi(payload); done++;
+      }
+      toast(`تمت إضافة ${done} بند من العرض`);
+    }catch(e){ alert(e.message || 'حدث خطأ'); }
+    refresh();
+  });
 }
 async function renderSupplyPanel(box, project){
   if(!box) return;
@@ -6788,11 +6874,19 @@ async function renderSupplyPanel(box, project){
       <div class="sup-bar"><i style="width:${pct}%"></i></div>${body}</div>`;
   }).join('') || '<div class="emptyNote">لا توجد بنود توريد بعد. أضف أول بند.</div>';
 
-  box.innerHTML = banner + linesHtml
+  box.innerHTML = supQuoteHtml(d, isAdmin, locked) + banner + linesHtml
     + (!locked ? `<button class="btn ghost small" id="supAddLineBtn">＋ إضافة بند توريد</button><div id="supAddLine" class="hidden" style="margin-top:10px;"></div>` : '')
     + ` <button class="btn ghost small" id="supEvBtn">📜 سجل الحركات</button><div id="supEv" class="hidden" style="margin-top:8px;"></div>`;
 
   // --- wiring ---
+  const ql = box.querySelector('#supQuoteLink');
+  if(ql) ql.addEventListener('click', async ()=>{
+    const qid = Number(box.querySelector('#supQuoteSel').value); if(!qid || (d.quote && d.quote.id===qid)) return;
+    if(!confirm('اعتماد هذا العرض كمرجع لكميات التوريد؟')) return;
+    try{ await crmApi('supply-link-quote', {projectId: project.id, quoteId: qid}); toast('تم ربط العرض'); refresh(); }catch(e){ fail(e); }
+  });
+  const imp = box.querySelector('#supImportBtn');
+  if(imp) imp.addEventListener('click', ()=> supImport(box, d, project, refresh));
   box.querySelectorAll('[data-supaddsn]').forEach(b=> b.addEventListener('click', async ()=>{
     const id = Number(b.dataset.supaddsn), ta = box.querySelector(`[data-supta="${id}"]`);
     if(!ta.value.trim()) return;
@@ -6866,7 +6960,7 @@ async function renderSupplyPanel(box, project){
       if(k==='product'){ payload.productCode = f.querySelector('#supProd').value; if(!payload.productCode){ alert('اختر الصنف'); return; } }
       else if(k==='panel'){ const v = f.querySelector('#supPanel').value; if(!v){ alert('اختر اللوح'); return; } const [br,pw] = v.split('|'); payload.brand = br; payload.power = Number(pw); }
       else { payload.name = f.querySelector('#supCName').value; payload.brand = f.querySelector('#supCBrand').value; if(!payload.name.trim()){ alert('اكتب اسم البند'); return; } }
-      try{ await crmApi('supply-add-line', payload); toast('تمت إضافة البند'); refresh(); }catch(e){ fail(e); }
+      try{ await supAddLineApi(payload); toast('تمت إضافة البند'); refresh(); }catch(e){ fail(e); }
     });
   });
 }

@@ -199,7 +199,7 @@ async function logAudit(a: Auth, action: string, entityId: number | null, label:
 
 async function loadProject(projectId: number) {
   const p = must(await supabase.from("projects")
-    .select("id, project_number, status, supply_tracking, supply_locked_at").eq("id", projectId).maybeSingle());
+    .select("id, project_number, status, supply_tracking, supply_locked_at, customer_id, supply_quote_id").eq("id", projectId).maybeSingle());
   if (!p) bad("المشروع غير موجود");
   return p as any;
 }
@@ -207,6 +207,101 @@ async function loadLine(lineId: number) {
   const l = must(await supabase.from("project_supply_lines").select("*").eq("id", lineId).maybeSingle());
   if (!l) bad("بند التوريد غير موجود", "LINE_NOT_FOUND");
   return l as any;
+}
+
+// ---------- quote limits: what is supplied must not exceed the approved quote ----------
+// Lines and quote items are matched by category. DC cables are flexible (the quote says the length is approximate),
+// services (transport / installation / civil) are not supplied goods.
+const CAT_AR: Record<string, string> = {
+  panel: "ألواح شمسية", inverter: "انفرتر", battery: "بطاريات", mc4: "وصلات MC4", dc_cable: "كابلات DC",
+  combiner: "Combiner box", protection_box: "لوحة الحماية", structure: "الشاسيه/الحوامل", reactor: "رياكتور",
+};
+function categoryOf(name: unknown, code?: unknown, productCategory?: unknown): string {
+  const n = String(name || "").trim(), c = String(code || ""), pc = String(productCategory || "");
+  if (/^(ال)?(نقل|تركيب|أعمال|اعمال|خرسان|صيان)|تركيبات|^(transport|installation)/i.test(n)) return "service";
+  if (/mc\s?-?4/i.test(n)) return "mc4";
+  if (pc === "combiner_box" || /combiner/i.test(n)) return "combiner";
+  if (pc === "cables" || /cable|كابل|كيبل/i.test(n)) return "dc_cable";
+  if (/لوح[ةه]\s*(ال)?حما|protection (panel|board)/i.test(n)) return "protection_box";
+  if (/شاسي|شاسيه|حوامل|structure/i.test(n)) return "structure";
+  if (pc === "solar_panel" || c.startsWith("PANEL-") || /panel|لوح|ألواح|الواح/i.test(n)) return "panel";
+  if (pc === "reactor" || /reactor|رياكتور/i.test(n)) return "reactor";
+  if (["pump", "hybrid", "ongrid", "offgrid"].includes(pc) || /inverter|[اإ]نف[ي]?رتر/i.test(n)) return "inverter";
+  if (pc === "lithium_battery" || /battery|بطاري/i.test(n)) return "battery";
+  return "name:" + n.replace(/\s+/g, " ").toLowerCase();
+}
+function quoteQty(raw: unknown): number | null {
+  const s = String(raw ?? "").trim();
+  const m = s.match(/#\s*(\d+(?:\.\d+)?)\s*#/) || s.match(/^(\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) : null;
+}
+type Limit = { key: string; label: string; qty: number | null; qtyText: string; flex: boolean };
+function quoteLimits(frozen: unknown): Map<string, Limit> {
+  const out = new Map<string, Limit>();
+  for (const it of Array.isArray(frozen) ? frozen : []) {
+    const label = String((it as any)?.label || "").trim();
+    const key = categoryOf(label);
+    if (!label || key === "service") continue;
+    const qty = quoteQty((it as any).qty);
+    const text = String((it as any).qty ?? "").replace(/#/g, "").trim();
+    const prev = out.get(key);
+    if (prev) { prev.qty = prev.qty == null || qty == null ? null : prev.qty + qty; prev.label += " + " + label; prev.qtyText = prev.qty == null ? "" : String(prev.qty); }
+    else out.set(key, { key, label, qty, qtyText: text, flex: key === "dc_cable" });
+  }
+  return out;
+}
+async function loadQuote(quoteId: number) {
+  return must(await supabase.from("quotes").select("id, customer_id, ref_code, ql_code, final_total, hp, created_at, frozen:snapshot->frozenItems").eq("id", quoteId).maybeSingle()) as any;
+}
+async function customerQuotes(customerId: number) {
+  const rows = must(await supabase.from("quotes").select("id, ref_code, ql_code, final_total, hp, created_at").eq("customer_id", customerId).order("id", { ascending: false }).limit(30)) as any[];
+  return (rows || []).map((q) => ({ id: q.id, ref: q.ql_code || q.ref_code, total: q.final_total, hp: q.hp, date: String(q.created_at || "").slice(0, 10) }));
+}
+async function linesWithCategory(projectId: number) {
+  const lines = must(await supabase.from("project_supply_lines_v").select("id, name, product_code, planned_qty, delivered_qty").eq("project_id", projectId)) as any[] || [];
+  const codes = [...new Set(lines.map((l) => l.product_code).filter((c) => c && !String(c).startsWith("PANEL-")))];
+  const cats: Record<string, string> = {};
+  if (codes.length) for (const p of (must(await supabase.from("products").select("product_code, category").in("product_code", codes)) as any[]) || []) cats[p.product_code] = p.category;
+  return lines.map((l) => ({ ...l, cat: categoryOf(l.name, l.product_code, cats[l.product_code]) }));
+}
+function compareRows(limits: Map<string, Limit>, lines: any[]) {
+  const rows: any[] = [];
+  const sum = (arr: any[], f: string) => arr.reduce((s, l) => s + Number(l[f] || 0), 0);
+  for (const lim of limits.values()) {
+    const m = lines.filter((l) => l.cat === lim.key);
+    const planned = sum(m, "planned_qty");
+    rows.push({ key: lim.key, label: lim.label, quoteQty: lim.qty, quoteText: lim.qtyText, flex: lim.flex, planned, delivered: sum(m, "delivered_qty"),
+      over: !lim.flex && lim.qty != null && planned > lim.qty });
+  }
+  const extra = lines.filter((l) => l.cat !== "service" && !limits.has(l.cat));
+  for (const key of [...new Set(extra.map((l) => l.cat))]) {
+    const m = extra.filter((l) => l.cat === key);
+    rows.push({ key, label: CAT_AR[key] || m[0].name, quoteQty: 0, quoteText: "غير موجود", flex: key === "dc_cable", planned: sum(m, "planned_qty"), delivered: sum(m, "delivered_qty"), over: key !== "dc_cable", outside: true });
+  }
+  return rows;
+}
+// Returns null when the change is within the quote; otherwise the approval reason (admin only).
+async function checkQuoteLimit(a: Auth, project: any, cat: string, name: string, newPlanned: number, excludeLineId: number | null, reasonIn: unknown): Promise<string | null> {
+  if (cat === "service" || cat === "dc_cable") return null;
+  if (!project.supply_quote_id) {
+    if (a.isAdmin) return null;
+    const { count } = await supabase.from("quotes").select("id", { count: "exact", head: true }).eq("customer_id", project.customer_id);
+    if ((count || 0) > 0) bad("اربط المشروع بعرض السعر المعتمد أولاً", "QUOTE_NOT_LINKED");
+    return null;
+  }
+  const q = await loadQuote(project.supply_quote_id);
+  if (!q) return null;
+  const lim = quoteLimits(q.frozen).get(cat);
+  if (lim && lim.qty == null) return null;
+  const others = (await linesWithCategory(project.id)).filter((l) => l.cat === cat && l.id !== excludeLineId)
+    .reduce((s, l) => s + Number(l.planned_qty || 0), 0);
+  const total = others + newPlanned, limit = lim?.qty ?? 0;
+  if (total <= limit) return null;
+  const what = lim ? `"${name}" يتجاوز عرض السعر: في العرض ${limit}، وبعد التعديل ${total}` : `"${name}" غير موجود في عرض السعر`;
+  if (!a.isAdmin) bad(`${what} — يحتاج موافقة الأدمن أو عرض سعر معدّل`, "OVER_QUOTE");
+  const reason = textOrNull(reasonIn, 200);
+  if (!reason) bad(`${what}. للموافقة اكتب سبب الزيادة`, "OVER_QUOTE_REASON");
+  return reason;
 }
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -273,7 +368,12 @@ Deno.serve(async (req: Request) => {
         supabase.rpc("supply_readiness", { p_project_id: pid }),
       ]);
       if (readiness.error) throw readiness.error;
-      return json({ ok: true, project, lines: must(lines) || [], serials: must(serials) || [], readiness: readiness.data, canAdminEdit: auth.isAdmin });
+      const quote = project.supply_quote_id ? await loadQuote(project.supply_quote_id) : null;
+      const quotes = project.customer_id ? await customerQuotes(project.customer_id) : [];
+      const compare = quote ? compareRows(quoteLimits(quote.frozen), await linesWithCategory(pid)) : [];
+      return json({ ok: true, project, lines: must(lines) || [], serials: must(serials) || [], readiness: readiness.data, canAdminEdit: auth.isAdmin,
+        quote: quote ? { id: quote.id, ref: quote.ql_code || quote.ref_code, total: quote.final_total, date: String(quote.created_at || "").slice(0, 10) } : null,
+        quotes, compare });
     }
 
     // ---- read: what can be added as a supply line ----
@@ -298,6 +398,20 @@ Deno.serve(async (req: Request) => {
     if (action === "supply-readiness") {
       const pid = idOf(body.projectId, "projectId");
       return json({ ok: true, readiness: await rpc("supply_readiness", { p_project_id: pid }) });
+    }
+
+    // ---- link the project to its approved quote (changing it later: super admin only) ----
+    if (action === "supply-link-quote") {
+      if (auth.role === "accountant") return json({ error: "متاح للأدمن والمناديب فقط" }, 403);
+      const pid = idOf(body.projectId, "projectId"), qid = idOf(body.quoteId, "quoteId");
+      const project = await loadProject(pid);
+      if (project.supply_quote_id && project.supply_quote_id !== qid && !auth.isAdmin) return json({ error: "تغيير العرض المعتمد متاح للأدمن فقط" }, 403);
+      if (project.supply_locked_at && !auth.isAdmin) bad("سجل التوريد مقفل بعد إصدار الفاتورة", "LOCKED_AFTER_INVOICE");
+      const q = await loadQuote(qid);
+      if (!q || Number(q.customer_id) !== Number(project.customer_id)) bad("عرض السعر لا يخص عميل هذا المشروع");
+      must(await supabase.from("projects").update({ supply_quote_id: qid }).eq("id", pid).select("id").maybeSingle());
+      await logAudit(auth, "set_supply_quote", pid, project.project_number, { supply_quote_id: project.supply_quote_id }, { supply_quote_id: qid, ref: q.ql_code || q.ref_code });
+      return json({ ok: true });
     }
 
     // ---- lines ----
@@ -333,7 +447,14 @@ Deno.serve(async (req: Request) => {
         Object.assign(row, { tracking_mode: "qty", name, brand: textOrNull(body.brand, 100), model: textOrNull(body.model, 100) });
       } else bad("نوع البند غير معروف");
 
+      const project = await loadProject(pid);
+      let pcat: unknown = null;
+      if (kind === "product") pcat = (must(await supabase.from("products").select("category").eq("product_code", row.product_code as string).maybeSingle()) as any)?.category;
+      const cat = categoryOf(row.name, row.product_code, kind === "panel" ? "solar_panel" : pcat);
+      const overReason = await checkQuoteLimit(auth, project, cat, String(row.name), planned, null, body.overReason);
+      if (overReason) row.notes = [row.notes, `زيادة عن العرض بموافقة الأدمن: ${overReason}`].filter(Boolean).join(" | ").slice(0, 500);
       const line = must(await supabase.from("project_supply_lines").insert(row).select().maybeSingle()) as any;
+      if (overReason) await logAudit(auth, "supply_over_quote", pid, line.name, null, { planned_qty: planned, reason: overReason });
       await logAudit(auth, "add_supply_line", pid, line.name, null, { planned_qty: planned, tracking_mode: line.tracking_mode });
       return json({ ok: true, line });
     }
@@ -347,6 +468,14 @@ Deno.serve(async (req: Request) => {
         const v = must(await supabase.from("project_supply_lines_v").select("delivered_qty").eq("id", lineId).maybeSingle()) as any;
         if (planned < Number(v?.delivered_qty || 0)) bad(`الكمية المخططة لا يمكن أن تقل عن المسجّل فعلاً (${v.delivered_qty})`);
         patch.planned_qty = planned;
+        if (planned > Number(line.planned_qty)) {
+          const cat = (await linesWithCategory(line.project_id)).find((l) => l.id === lineId)?.cat || categoryOf(line.name, line.product_code);
+          const overReason = await checkQuoteLimit(auth, await loadProject(line.project_id), cat, line.name, planned, lineId, body.overReason);
+          if (overReason) {
+            patch.notes = [line.notes, `زيادة عن العرض بموافقة الأدمن: ${overReason}`].filter(Boolean).join(" | ").slice(0, 500);
+            await logAudit(auth, "supply_over_quote", line.project_id, line.name, { planned_qty: line.planned_qty }, { planned_qty: planned, reason: overReason });
+          }
+        }
       }
       if ("notes" in body) patch.notes = textOrNull(body.notes, 500);
       if ("model" in body) patch.model = textOrNull(body.model, 100);
