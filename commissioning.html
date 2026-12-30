@@ -5,6 +5,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <script src="assets/js/holoul-auth.js"></script>
+<script src="assets/js/project-staff.js"></script>
 <style>
 /* Layout: sticky readiness bar over a single column of collapsible sections; each item is a row with rating chips, a measurement line and a note. Built for a phone held on site. */
 :root{
@@ -189,7 +190,7 @@ canvas.sig{width:100%;height:130px;background:var(--bg);border:1px dashed var(--
     <h2 id="h-rep">2. تفاصيل التقرير</h2>
     <div class="grid">
       <label class="f">تاريخ الفحص<input type="date" id="rdate"></label>
-      <label class="f">اسم المهندس<input type="text" id="eng" placeholder="اسم المهندس المسؤول"></label>
+      <label class="f">اسم المهندس<select id="eng"></select></label>
       <div class="f">نوع التقرير<div class="ro" id="rtype"></div></div>
     </div>
   </section>
@@ -546,7 +547,7 @@ function renderTop(){
   const info=[['اسم العميل',p.client||'—','بيانات العميل'],['رقم المشروع',p.no,'project_number'],
     ['نوع النظام',SYSN[s.sy]||'—','id_system_type'],['نطاق العمل',RN2(s.sc)||'—','scope_type'],['الألواح',p.panel||'—','مواصفات المشروع'],['الانفرتر',p.inv||'—','مواصفات المشروع']];
   $('#infoGrid').innerHTML=info.map(([a,b,c])=>`<div class="f">${a} <span class="src">${c}</span><div class="ro ${c==='project_number'?'mono':''}">${esc(b)}</div></div>`).join('');
-  $('#rdate').value=s.date;$('#eng').value=s.eng;$('#cname').value=s.cname;$('#cdate').value=s.cdate;
+  $('#rdate').value=s.date;$('#eng').innerHTML=staffOptHtml(s.eng);$('#eng').value=s.eng||'';$('#cname').value=s.cname;$('#cdate').value=s.cdate;
   $('#rtype').textContent=s.sc==='supply'?'فحص استلام (توريد)':'فحص تشغيل وتسليم';
   $('#reportTypeLine').textContent=(s.sc==='supply'?'فحص استلام':'فحص تشغيل وتسليم')+' · '+RN2(s.sc)+' · '+SYSN[s.sy];
   const d=(s.date||today()).replaceAll('-','').slice(2);

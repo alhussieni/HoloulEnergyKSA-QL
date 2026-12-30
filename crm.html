@@ -906,7 +906,7 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#F4E4E
     <div id="newGeo"></div>
     <label>مصدر العميل</label><select id="newSource"></select>
     <div id="newBroker" style="display:none"></div>
-    <label>المندوب المسؤول</label><input type="text" id="newRep">
+    <label>المندوب المسؤول</label><select id="newRep"></select>
     <div class="errMsg" id="newErr"></div>
     <div class="saveBar"><div></div><div class="right"><button class="btn" id="newSaveBtn">حفظ</button></div></div>
   </div>
@@ -936,6 +936,7 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#F4E4E
 <script src="assets/js/customer-identity-ui.js?v=20261230"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.4.4/qrcode.min.js" onerror="window.__qrLibFailed=true;"></script>
 
+<script src="assets/js/project-staff.js"></script>
 <script>
 /* ============ CONFIG (same project as index.html) ============ */
 const SUPABASE_URL = 'https://xhgwvszdatqlvlgqiikj.supabase.co';
@@ -1011,12 +1012,6 @@ function todayStr(){ return new Date().toISOString().slice(0,10); }
 function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
 function metaOf(list, value){ return (list||[]).find(o=>o.value===value); }
 function labelOf(list, value, fallback){ const m=metaOf(list,value); return m ? m.label : (fallback||value||'-'); }
-// الموظفين المتاحين كمدير مشروع / مهندس مسؤول — لإضافة موظف زوّد اسمه هنا
-const PROJECT_STAFF = ['م محمود الحسيني'];
-function staffOptHtml(current){
-  const names = current && !PROJECT_STAFF.includes(current) ? [current, ...PROJECT_STAFF] : PROJECT_STAFF;
-  return '<option value="">-- اختر --</option>' + names.map(n=>`<option value="${escapeHtml(n)}" ${n===current?'selected':''}>${escapeHtml(n)}</option>`).join('');
-}
 function optHtml(list, current){
   return '<option value="">-- اختر --</option>' + (list||[]).map(o=>`<option value="${o.value}" ${o.value===current?'selected':''}>${o.label}</option>`).join('');
 }
@@ -5088,7 +5083,7 @@ document.getElementById('newLeadBtn').addEventListener('click', ()=>{
   newGeoPicker = HoloulGeo.picker(gh, {districts:geoDistricts()});
   const src = document.getElementById('newSource'); src.innerHTML = optHtml(SETTINGS.leadSources);
   newBrokerField = brokerField(document.getElementById('newBroker'), src, null);
-  document.getElementById('newRep').value= SESSION.role==='rep' ? SESSION.displayName : '';
+  { const me = SESSION.role==='rep' ? SESSION.displayName : ''; const el = document.getElementById('newRep'); el.innerHTML = staffOptHtml(me); el.value = me; }
   document.getElementById('newErr').textContent='';
   newOverlay.classList.add('show');
 });
@@ -5826,7 +5821,7 @@ async function openOpportunityEditor(opportunityId, customerId, customerName, pr
       <div><label>القيمة التقديرية (﷼)</label><input type="number" id="of_value" value="${opp.estimated_value??''}"></div>
       <div><label>التكلفة المتوقعة (﷼)</label><input type="number" id="of_cost" value="${opp.expected_cost??''}"></div>
       <div><label>تاريخ الإغلاق المتوقع</label><input type="date" id="of_closing" value="${opp.expected_closing_date||''}"></div>
-      <div><label>المسؤول عن البيع</label><input type="text" id="of_salesperson" value="${escapeHtml(opp.sales_person||'')}"></div>
+      <div><label>المسؤول عن البيع</label><select id="of_salesperson">${staffOptHtml(opp.sales_person)}</select></div>
     </div>
     <div id="lostFields" class="grid2" style="${isLost?'':'display:none'}">
       <div><label>اسم المنافس</label><input type="text" id="of_competitor" value="${escapeHtml(opp.competitor_name||'')}"></div>
@@ -6537,7 +6532,7 @@ async function renderQuotationsPanel(wrap, opportunityId, customerQuotes, prefil
       <label>ربط بعرض سعر من الحاسبة (اختياري)</label><select id="q_linked_quote">${linkedQuoteOptions}</select>
       <div class="grid2" style="margin-top:10px;">
         <div><label>صالح لغاية</label><input type="date" id="q_valid_until"></div>
-        <div><label>المهندس المسؤول</label><input type="text" id="q_engineer"></div>
+        <div><label>المهندس المسؤول</label><select id="q_engineer">${staffOptHtml()}</select></div>
       </div>
       <div class="grid2" style="margin-top:10px;">
         <div><label>نطاق العمل (Scope)</label>
@@ -6598,7 +6593,7 @@ async function renderQuotationsPanel(wrap, opportunityId, customerQuotes, prefil
       const q = history.find(x=>String(x.id)===String(btn.dataset.id));
       if(!q) return;
       wrap.querySelector('#q_valid_until').value = q.valid_until || '';
-      wrap.querySelector('#q_engineer').value = q.engineer || '';
+      wrap.querySelector('#q_engineer').innerHTML = staffOptHtml(q.engineer);
       wrap.querySelector('#q_discount_total').value = q.discount_total || 0;
       wrap.querySelector('#q_vat_percent').value = q.vat_percent ?? 15;
       wrap.querySelector('#q_notes').value = q.notes || '';
@@ -7512,7 +7507,7 @@ async function openTicketEditor(ticketId, presetCustomerId){
     <div class="grid2" style="margin-top:10px;">
       <div><label>الأولوية</label><select id="tk_priority">${optHtml(SETTINGS.ticketPriorities, t.priority||'medium')}</select></div>
       ${ticketId?`<div><label>الحالة</label><select id="tk_status">${optHtml(SETTINGS.ticketStatuses, t.status)}</select></div>`:''}
-      <div><label>المهندس المسؤول</label><input type="text" id="tk_engineer" value="${escapeHtml(t.assigned_engineer||'')}"></div>
+      <div><label>المهندس المسؤول</label><select id="tk_engineer">${staffOptHtml(t.assigned_engineer)}</select></div>
     </div>
     ${ticketId?`<label>ملاحظات الحل</label><textarea id="tk_resolution">${escapeHtml(t.resolution_notes||'')}</textarea>`:''}
     <div class="saveBar"><div></div><div class="right"><button class="btn" id="saveTicketBtn" type="button">حفظ</button></div></div>
@@ -7587,7 +7582,7 @@ async function openMaintContractEditor(contractId, presetCustomerId){
       <div><label>قيمة العقد (﷼)</label><input type="number" id="mc_value" value="${c.contract_value??''}"></div>
       <div><label>عدد الزيارات/سنة</label><input type="number" id="mc_visits" value="${c.visits_per_year??''}"></div>
       <div><label>الزيارة القادمة</label><input type="date" id="mc_next_visit" value="${c.next_visit_date||''}"></div>
-      <div><label>المهندس المسؤول</label><input type="text" id="mc_engineer" value="${escapeHtml(c.responsible_engineer||'')}"></div>
+      <div><label>المهندس المسؤول</label><select id="mc_engineer">${staffOptHtml(c.responsible_engineer)}</select></div>
     </div>
     <label>ملاحظات</label><textarea id="mc_notes">${escapeHtml(c.notes||'')}</textarea>
     <div class="saveBar"><div></div><div class="right"><button class="btn" id="saveMaintBtn" type="button">حفظ</button></div></div>
