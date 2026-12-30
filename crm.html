@@ -1011,6 +1011,12 @@ function todayStr(){ return new Date().toISOString().slice(0,10); }
 function escapeHtml(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
 function metaOf(list, value){ return (list||[]).find(o=>o.value===value); }
 function labelOf(list, value, fallback){ const m=metaOf(list,value); return m ? m.label : (fallback||value||'-'); }
+// الموظفين المتاحين كمدير مشروع / مهندس مسؤول — لإضافة موظف زوّد اسمه هنا
+const PROJECT_STAFF = ['م محمود الحسيني'];
+function staffOptHtml(current){
+  const names = current && !PROJECT_STAFF.includes(current) ? [current, ...PROJECT_STAFF] : PROJECT_STAFF;
+  return '<option value="">-- اختر --</option>' + names.map(n=>`<option value="${escapeHtml(n)}" ${n===current?'selected':''}>${escapeHtml(n)}</option>`).join('');
+}
 function optHtml(list, current){
   return '<option value="">-- اختر --</option>' + (list||[]).map(o=>`<option value="${o.value}" ${o.value===current?'selected':''}>${o.label}</option>`).join('');
 }
@@ -6912,8 +6918,8 @@ async function renderProjectPanel(wrap, opportunityId, opp){
       <div><label>نوع النظام</label><select id="pf_id_system_type">${optHtml(SETTINGS.idSystemTypes, p.id_system_type)}</select></div>
       <div><label>حالة المشروع</label><select id="pf_status">${optHtml(SETTINGS.projectStatuses, p.status)}</select></div>
       <div><label>تاريخ توقيع العقد</label><input type="date" id="pf_signed" value="${p.contract_signed_date||''}"></div>
-      <div><label>مدير المشروع</label><input type="text" id="pf_pm" value="${escapeHtml(p.project_manager||'')}"></div>
-      <div><label>المهندس المسؤول</label><input type="text" id="pf_eng" value="${escapeHtml(p.engineer||'')}"></div>
+      <div><label>مدير المشروع</label><select id="pf_pm">${staffOptHtml(p.project_manager)}</select></div>
+      <div><label>المهندس المسؤول</label><select id="pf_eng">${staffOptHtml(p.engineer)}</select></div>
       <div><label>تاريخ التوريد المخطط</label><input type="date" id="pf_psupply" value="${p.planned_supply_date||''}"></div>
       <div><label>تاريخ الاستلام من المخزن (تعبئته تقفل المشروع تلقائيًا)</label><input type="date" id="pf_asupply" value="${p.actual_supply_date||''}"></div>
       <div><label>تاريخ التركيب المخطط</label><input type="date" id="pf_pinstall" value="${p.planned_install_date||''}"></div>
