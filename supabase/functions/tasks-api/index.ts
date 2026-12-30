@@ -175,12 +175,13 @@ const TASK_SELECT = "*, customers(id, name, phone)";
 
 // ---------- أرقام لوحة المتابعة ----------
 // حالة العميل نفسها بتتزامن مع صفقاته في قاعدة البيانات (migration 0072)، فالعدّ من الحالة مباشرة.
+const dealGroup = (stage: string) => stage === "won" ? "won" : stage === "lost" ? "lost" : stage === "follow_up_later" ? "later" : "open";
 function dashboardStats(customers: any[], opps: any[]) {
   const ids = new Set(customers.map((c) => c.id));
   const deals = { won: { n: 0, value: 0 }, open: { n: 0, value: 0 }, lost: { n: 0, value: 0 }, later: { n: 0, value: 0 } };
   for (const o of opps) {
     if (!ids.has(o.customer_id)) continue;
-    const k = o.stage === "won" ? "won" : o.stage === "lost" ? "lost" : o.stage === "follow_up_later" ? "later" : "open";
+    const k = dealGroup(o.stage);
     deals[k].n++;
     deals[k].value += Number(o.estimated_value) || 0;
   }
@@ -550,17 +551,25 @@ Deno.serve(async (req: Request) => {
     }
 
     // ================= أرقام لوحة المتابعة (عملاء + صفقات) =================
-    if (a === "tasks-dashboard") {
+    if (a === "tasks-dashboard" || a === "tasks-dashboard-deals") {
       if (!(isAdmin(w) || w.kind === "rep")) deny("غير مصرّح");
-      let cq = supabase.from("customers").select("id, status").is("merged_into_id", null).limit(10000);
+      let cq = supabase.from("customers").select("id, status, name, phone").is("merged_into_id", null).limit(10000);
       if (!isAdmin(w)) cq = cq.eq("assigned_to", w.username);
       const customers = must(await cq) as any[];
       // Supabase بيرجّع 1000 صف بحد أقصى في المرة
       const opps: any[] = [];
       for (let from = 0; ; from += 1000) {
-        const page = must(await supabase.from("opportunities").select("customer_id, stage, estimated_value").order("id").range(from, from + 999)) as any[];
+        const page = must(await supabase.from("opportunities").select("id, customer_id, stage, estimated_value").order("id").range(from, from + 999)) as any[];
         opps.push(...page);
         if (page.length < 1000) break;
+      }
+      // قائمة الصفقات ورا كل رقم — نفس نطاق الأرقام بالظبط
+      if (a === "tasks-dashboard-deals") {
+        const byId = new Map(customers.map((c) => [c.id, c]));
+        const list = opps.filter((o) => byId.has(o.customer_id) && dealGroup(o.stage) === body.group)
+          .map((o) => ({ customerId: o.customer_id, name: byId.get(o.customer_id).name, phone: byId.get(o.customer_id).phone, stage: o.stage, value: Number(o.estimated_value) || 0 }))
+          .sort((x, y) => y.value - x.value);
+        return json({ ok: true, total: list.length, deals: list.slice(0, 200) });
       }
       return json({ ok: true, ...dashboardStats(customers, opps) });
     }

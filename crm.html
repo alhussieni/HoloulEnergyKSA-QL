@@ -145,6 +145,15 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);bo
 .stat.sun{border-inline-end-color:var(--sun);}
 .dashBar{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
 .dashH{margin:0 0 6px;font-size:13px;color:var(--muted);}
+.dashNow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px;align-items:start;}
+.dashNow .card{margin:0;}
+@media(max-width:1000px){.dashNow{grid-template-columns:minmax(0,1fr);}}
+button.stat.dashTile{font:inherit;text-align:inherit;cursor:pointer;width:100%;color:inherit;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line);}
+button.stat.dashTile:hover{box-shadow:var(--shadow);}
+.kpiGrid .stat .s{font-size:12.5px;font-weight:700;color:var(--night);min-height:1.5em;}
+.dashTask{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;}
+.dashTask:last-child{border-bottom:none;}
+#dashAnalysis summary{cursor:pointer;font-weight:800;color:var(--night);}
 .stat.bad{border-inline-end-color:var(--bad);}
 .stat.supD{border-inline-end-color:var(--bad);} .stat.supD .v{color:var(--bad);}
 .stat.supC{border-inline-end-color:var(--good);} .stat.supC .v{color:var(--good);}
@@ -615,27 +624,31 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#F4E4E
 
   <main>
     <section id="view-dashboard" class="view active">
-      <div class="card" id="dashTasksCard">
-        <h3><span class="lbl" id="dashTasksTitle">✅ مهامي اليوم</span><span class="tag" style="background:var(--sun-tint);color:#84630A" id="dashTasksCount">0</span></h3>
-        <div id="dashTasksSummary" class="emptyNote" style="margin-bottom:8px"></div>
-        <div id="dashTasksList"><div class="loadingNote">بيحمّل...</div></div>
-        <div style="margin-top:8px"><button class="btn ghost small" id="dashTasksAll" type="button">كل المهام ←</button></div>
+      <h4 class="dashH">محتاج منك النهاردة</h4>
+      <div class="dashNow">
+        <div class="card"><h3><span class="lbl">متابعات متأخرة</span><span class="tag" style="background:var(--bad-tint);color:var(--bad)" id="overdueCount">0</span></h3><div id="overdueList"></div></div>
+        <div class="card"><h3><span class="lbl">متابعات النهاردة</span><span class="tag" style="background:var(--sun-tint);color:#84630A" id="todayCount">0</span></h3><div id="todayList"></div></div>
+        <div class="card" id="dashTasksCard">
+          <h3><span class="lbl" id="dashTasksTitle">✅ مهامي اليوم</span><span class="tag" style="background:var(--sun-tint);color:#84630A" id="dashTasksCount">0</span></h3>
+          <div id="dashTasksSummary" class="emptyNote" style="margin-bottom:8px"></div>
+          <div id="dashTasksList"><div class="loadingNote">بيحمّل...</div></div>
+          <div style="margin-top:8px"><button class="btn ghost small" id="dashTasksAll" type="button">كل المهام ←</button></div>
+        </div>
       </div>
-      <div class="dashBar"><span class="emptyNote" id="dashUpdated"></span><button class="btn ghost small" id="dashRefresh" type="button">🔄 تحديث</button></div>
-      <h4 class="dashH">العملاء</h4>
+      <div class="dashBar"><h4 class="dashH" style="margin:0">الأرقام المهمة</h4><span style="display:flex;gap:8px;align-items:center"><span class="emptyNote" id="dashUpdated"></span><button class="btn ghost small" id="dashRefresh" type="button">🔄 تحديث</button></span></div>
       <div class="kpiGrid" id="kpiGrid"></div>
-      <h4 class="dashH">الصفقات</h4>
-      <div class="kpiGrid" id="dealGrid"></div>
-      <div class="panels">
-        <div>
-          <div class="card"><h3><span class="lbl">أسباب توقف التنفيذ (البلوكرز)</span></h3><div id="blockerBars"><div class="loadingNote">بيحمّل...</div></div></div>
-          <div class="card"><h3><span class="lbl">رأي العملاء في السعر</span></h3><div id="priceBars"><div class="loadingNote">بيحمّل...</div></div></div>
-        </div>
-        <div>
-          <div class="card"><h3><span class="lbl">متابعات متأخرة</span><span class="tag" style="background:var(--bad-tint);color:var(--bad)" id="overdueCount">0</span></h3><div id="overdueList"></div></div>
-          <div class="card"><h3><span class="lbl">متابعات النهاردة</span><span class="tag" style="background:var(--sun-tint);color:#84630A" id="todayCount">0</span></h3><div id="todayList"></div></div>
-        </div>
+      <div class="card hidden" id="dealListCard">
+        <h3><span class="lbl" id="dealListTitle"></span><button class="btn ghost small" type="button" id="dealListClose">إغلاق ✖</button></h3>
+        <div id="dealList"></div>
       </div>
+      <details class="card" id="dashAnalysis">
+        <summary>التحليل: أسباب توقف التنفيذ · رأي العملاء في السعر · متوسط العروض</summary>
+        <div class="kpiGrid" id="avgGrid" style="margin-top:12px"></div>
+        <div class="panels">
+          <div><h4 class="dashH">أسباب توقف التنفيذ (البلوكرز)</h4><div id="blockerBars"><div class="loadingNote">بيحمّل...</div></div></div>
+          <div><h4 class="dashH">رأي العملاء في السعر</h4><div id="priceBars"><div class="loadingNote">بيحمّل...</div></div></div>
+        </div>
+      </details>
     </section>
 
     <section id="view-customers" class="view">
@@ -3780,12 +3793,39 @@ async function loadDashTasks(){
       ? (overdueN + ' متأخرة · ' + todayN + ' مستحقة النهاردة · ' + all.length + ' نشطة إجمالًا' + (all.length > show.length ? ' — المعروض أهم ' + show.length : ''))
       : '';
     const reload = () => loadDashTasks();
-    L.innerHTML = tkTasksTable(show, {team: team, empty: 'مفيش مهام نشطة دلوقتي 👌', noLinks: SESSION.role === 'staff'});
+    L.innerHTML = show.length ? show.map(t => `<div class="dashTask"><div><b>${escapeHtml(t.title||'')}</b><div class="emptyNote">${t.customers ? escapeHtml(t.customers.name||t.customers.phone||'')+' · ' : ''}${t.due_at ? escapeHtml(tkFmtDt(t.due_at)) : 'بدون موعد'}${t.overdue ? ' · <span style="color:var(--bad)">متأخرة</span>' : ''}</div></div>
+      <button type="button" class="btn ghost small" data-tk-act="done" data-id="${t.id}">✔ تمت</button></div>`).join('') : '<div class="emptyNote">مفيش مهام نشطة دلوقتي 👌</div>';
     tkBindTable(L, show, reload);
   }catch(e){
     L.innerHTML = '<div class="emptyNote">تعذر تحميل المهام: ' + escapeHtml(e.message) + '</div>';
   }
 }
+/* الأرقام القابلة للضغط: قائمة الصفقات تحت الأرقام */
+const DASH_GROUPS = {open:'عروض مفتوحة', won:'صفقات منفذة', lost:'صفقات مفقودة', later:'متابعة لاحقًا'};
+let dashGroup = null;
+async function loadDashDeals(group, silent){
+  dashGroup = group;
+  const card = document.getElementById('dealListCard'), box = document.getElementById('dealList');
+  card.classList.remove('hidden');
+  document.getElementById('dealListTitle').textContent = DASH_GROUPS[group];
+  if(!silent) box.innerHTML = '<div class="loadingNote">بيحمّل...</div>';
+  try{
+    const d = await crmApi('tasks-dashboard-deals', {group});
+    if(dashGroup !== group) return;
+    box.innerHTML = d.deals.length ? d.deals.map(o => `<div class="followRow" data-id="${o.customerId}"><span>${escapeHtml(o.name||'بدون اسم')} · ${escapeHtml(o.phone||'')} <small style="color:var(--muted)">${escapeHtml(labelOf(SETTINGS.opportunityStages, o.stage)||'')}</small></span><b>${fmtMoney(Math.round(o.value))} ريال</b></div>`).join('')
+      + (d.total > d.deals.length ? `<div class="emptyNote">معروض أعلى ${d.deals.length} من ${d.total}</div>` : '') : '<div class="emptyNote">مفيش صفقات هنا</div>';
+    box.querySelectorAll('.followRow').forEach(r => r.addEventListener('click', ()=>openCustomer(r.dataset.id)));
+    if(!silent) card.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }catch(e){ if(!silent) box.innerHTML = '<div class="emptyNote">تعذر التحميل: '+escapeHtml(e.message)+'</div>'; }
+}
+function closeDashDeals(){ dashGroup = null; document.getElementById('dealListCard').classList.add('hidden'); }
+document.getElementById('dealListClose').addEventListener('click', closeDashDeals);
+document.getElementById('kpiGrid').addEventListener('click', e => {
+  const tile = e.target.closest('.dashTile'); if(!tile) return;
+  if(tile.dataset.deals){ if(dashGroup === tile.dataset.deals) closeDashDeals(); else loadDashDeals(tile.dataset.deals); return; }
+  ['searchInput','statusFilter','followFilter'].forEach(id => { document.getElementById(id).value = ''; });
+  const tb = document.querySelector('#tabsNav button[data-tab="customers"]'); if(tb) tb.click();
+});
 let dashBusy = false, dashAgain = false;
 async function loadDashboard(silent){
   if(dashBusy){ dashAgain = !silent || dashAgain; return; }
@@ -3794,17 +3834,15 @@ async function loadDashboard(silent){
   try{
     const [d, x] = await Promise.all([crmApi('admin-crm-stats'), crmApi('tasks-dashboard')]);
     const cu = x.customers, deals = x.deals;
-    document.getElementById('kpiGrid').innerHTML = `
-      <div class="stat sun"><div class="v">${cu.total}</div><div class="l">إجمالي العملاء المسجلين</div></div>
-      <div class="stat"><div class="v">${cu.negotiating}</div><div class="l">بيتفاوض</div></div>
-      <div class="stat"><div class="v">${cu.won}</div><div class="l">اتنفذوا (Won)</div></div>
-      <div class="stat bad"><div class="v">${cu.lost}</div><div class="l">اتفقدوا (Lost)</div></div>
-      <div class="stat sun"><div class="v">${(cu.total ? cu.won/cu.total*100 : 0).toFixed(1)}%</div><div class="l">معدل التحويل</div></div>
+    const money = v => `${fmtMoney(Math.round(v))} ريال`;
+    const dealTile = (k, cls) => `<button type="button" class="stat dashTile ${cls}" data-deals="${k}"><div class="v">${deals[k].n}</div><div class="s">${money(deals[k].value)}</div><div class="l">${DASH_GROUPS[k]} ←</div></button>`;
+    document.getElementById('kpiGrid').innerHTML = dealTile('open','sun') + dealTile('won','') + dealTile('lost','bad') + (deals.later.n ? dealTile('later','') : '') + `
+      <div class="stat"><div class="v">${(cu.total ? cu.won/cu.total*100 : 0).toFixed(1)}%</div><div class="s">${cu.won} من ${cu.total} عميل</div><div class="l">معدل التحويل</div></div>
+      <button type="button" class="stat dashTile" id="dashCustTile"><div class="v">${cu.total}</div><div class="s">${cu.negotiating} بيتفاوض</div><div class="l">إجمالي العملاء ←</div></button>`;
+    document.getElementById('avgGrid').innerHTML = `
       <div class="stat"><div class="v">${fmtMoney(d.avgWonValue)}</div><div class="l">متوسط سعر العروض الناجحة</div></div>
-      <div class="stat"><div class="v">${fmtMoney(d.avgLostValue)}</div><div class="l">متوسط سعر العروض المفقودة</div></div>
-    `;
-    const dealTile = (k, label, cls) => `<div class="stat ${cls}"><div class="v">${deals[k].n}</div><div class="l">${label}</div><div class="l">${fmtMoney(Math.round(deals[k].value))} ريال</div></div>`;
-    document.getElementById('dealGrid').innerHTML = dealTile('won','صفقات منفذة','') + dealTile('open','عروض مفتوحة','sun') + dealTile('lost','صفقات مفقودة','bad') + (deals.later.n ? dealTile('later','متابعة لاحقًا','') : '');
+      <div class="stat bad"><div class="v">${fmtMoney(d.avgLostValue)}</div><div class="l">متوسط سعر العروض المفقودة</div></div>`;
+    if(dashGroup) loadDashDeals(dashGroup, true);
     renderBars('blockerBars', d.blockerCounts, SETTINGS.blockerReasons);
     renderBars('priceBars', d.priceFeedbackCounts, SETTINGS.priceFeedback);
     document.getElementById('overdueCount').textContent = d.overdueFollowUps;
