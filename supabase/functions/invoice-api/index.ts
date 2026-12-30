@@ -806,6 +806,22 @@ Deno.serve(async (req: Request) => {
       const productCodeSet = new Set(catalogProducts.map((p) => p.code));
       const packageIdSet = new Set(catalogPackages.map((p) => String(p.id)));
 
+      // Lines of the customer's saved quote that have no catalog product (installation, transport,
+      // protection panel…). Code "QSRV:<quoteId>"; label and quantity are checked against the quote.
+      const quoteLines = new Map<string, { qty: number }>();
+      const qlId = Number(body.quoteLinesQuoteId) || 0;
+      if (qlId) {
+        const { data: ql, error: qlErr } = await supabase.from("quotes").select("customer_id, snapshot").eq("id", qlId).maybeSingle();
+        if (qlErr) throw qlErr;
+        if (!ql || Number(ql.customer_id) !== Number(customerId)) return json({ error: "عرض السعر لا يخص هذا العميل" }, 400);
+        for (const q of (Array.isArray(ql.snapshot?.frozenItems) ? ql.snapshot.frozenItems : [])) {
+          const raw = String(q?.qty ?? "");
+          const m = raw.match(/#\s*(\d+(?:\.\d+)?)\s*#/) || raw.match(/^\s*(\d+(?:\.\d+)?)/);
+          const n = m ? Number(m[1]) : 1;
+          quoteLines.set(String(q?.label || "").trim(), { qty: n });
+        }
+      }
+
       const cleanItems = rawItems.map((it: any) => {
         const type = it.type === "package" ? "package" : "product";
         const code = String(it.code || "").slice(0, 100);
@@ -827,7 +843,12 @@ Deno.serve(async (req: Request) => {
             if (!packageIdSet.has(pkgId)) throw new Error(`الباكدج "${it.name || code}" غير متاح حاليًا في كتالوج الباكدجات`);
           }
         } else {
-          if (!productCodeSet.has(code)) throw new Error(`الصنف "${code || it.name}" غير موجود في كتالوج المنتجات — اختاره من القائمة`);
+          if (code === `QSRV:${qlId}` && qlId) {
+            const q = quoteLines.get(String(it.name || "").trim());
+            if (!q || !((Number(it.qty) || 0) <= q.qty)) {
+              throw new Error(`البند "${it.name}" لا يطابق عرض السعر المعتمد`);
+            }
+          } else if (!productCodeSet.has(code)) throw new Error(`الصنف "${code || it.name}" غير موجود في كتالوج المنتجات — اختاره من القائمة`);
         }
         const qty = Number(it.qty ?? it.quantity) || 0;
         const unitPrice = Number(it.unitPrice) || 0;

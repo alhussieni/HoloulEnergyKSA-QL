@@ -8077,6 +8077,7 @@ let invItemSeq = 0;
 
 // ===== ربط الفاتورة بمشروع (سجل التوريد) =====
 function invSupplyReset(){
+  invQuoteBill = null;
   invContract = null; invContractShow();
   const sec = document.getElementById('invSupplySection'); if(!sec) return;
   sec.classList.add('hidden');
@@ -8108,10 +8109,14 @@ async function invSupplyFill(){
     const lines = (d.readiness && d.readiness.lines) || [];
     rowsWrap.querySelectorAll('[data-supplyfill="1"]').forEach(r=>r.remove());
     let added = 0, skipped = [];
-    const addRow = (code, qty, serial)=>{
+    // مشروع مربوط بعرض معتمد: أسعار الوحدات من العرض نفسه
+    const qb = d.quoteBill || null; invQuoteBill = qb;
+    const unitOf = l => { const k = qb && qb.lineCats[l.line_id]; const it = k && qb.items.find(i=>i.key===k); return it ? it.unit : null; };
+    const noCode = {}; // تصنيف → كمية متسلمة لبنود مالهاش كود كتالوج
+    const addRow = (code, qty, serial, unit)=>{
       const prod = CATALOG_PRODUCTS.find(p=>p.code === code);
       if(!prod){ return false; }
-      rowsWrap.insertAdjacentHTML('beforeend', invProductRowHtml({ code, name: code, qty, unitPrice: prod.unitPrice }));
+      rowsWrap.insertAdjacentHTML('beforeend', invProductRowHtml({ code, name: code, qty, unitPrice: unit ?? prod.unitPrice }));
       const row = rowsWrap.querySelector('.itemRow[data-type="product"]:last-child');
       row.dataset.supplyfill = '1';
       wireLastProductRow();
@@ -8120,13 +8125,29 @@ async function invSupplyFill(){
       return true;
     };
     lines.forEach(l=>{
-      if(!l.catalog_code){ skipped.push(l.name); return; }
+      if(!l.catalog_code){
+        const k = qb && qb.lineCats[l.line_id];
+        if(k && qb.items.some(i=>i.key===k) && Number(l.delivered) > 0) noCode[k] = (noCode[k]||0) + Number(l.delivered);
+        else if(!(qb && k==='service')) skipped.push(l.name);
+        return;
+      }
+      const unit = unitOf(l);
       if(l.tracking_mode === 'serial'){
-        let okAll = true; (l.serials||[]).forEach(sn=>{ if(!addRow(l.catalog_code, 1, sn)) okAll = false; });
+        let okAll = true; (l.serials||[]).forEach(sn=>{ if(!addRow(l.catalog_code, 1, sn, unit)) okAll = false; });
         if(!okAll) skipped.push(l.name);
       } else if(Number(l.delivered) > 0){
-        if(addRow(l.catalog_code, Number(l.delivered), '')) added++; else skipped.push(l.name);
+        if(addRow(l.catalog_code, Number(l.delivered), '', unit)) added++; else skipped.push(l.name);
       }
+    });
+    // خدمات العرض (تركيب/نقل) وبنود العرض اللي مالهاش كود كتالوج
+    if(qb) qb.items.forEach(i=>{
+      const qty = i.key==='service' ? i.qty : Math.min(noCode[i.key]||0, i.qty);
+      if(!(qty > 0)) return;
+      rowsWrap.insertAdjacentHTML('beforeend', invProductRowHtml({ code: 'QSRV:'+qb.id, name: i.label, qty, unitPrice: i.unit }));
+      const row = rowsWrap.querySelector('.itemRow[data-type="product"]:last-child');
+      row.dataset.supplyfill = '1';
+      wireLastProductRow();
+      const s = row.querySelector('.itSearch'); s.value = i.label; s.readOnly = true; s.style.pointerEvents = 'none';
     });
     recalcInvoiceTotals();
     if(!invContract || invContract.projectId !== pid) await invContractLoad(pid);
@@ -8326,7 +8347,7 @@ function openInvoiceModal(prefill){
         </div>
         <div id="invContractBox" class="hidden" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
           <span id="invContractNote" style="font-size:13px;font-weight:700;"></span>
-          <button type="button" class="btn ghost small" id="invContractBtn">⚖️ وزّع قيمة العقد على البنود</button>
+          <button type="button" class="btn ghost small" id="invContractBtn">⚖️ طابق قيمة العقد</button>
         </div>
       </div>
 
@@ -8717,6 +8738,7 @@ let currentQuotationItemsTotal = 0; // subtotal contributed by a linked quotatio
 /* ===== مطابقة فاتورة المشروع مع قيمة العقد ===== */
 let invContract = null; // {projectId, contract, includesVat, invoiced, remaining (شامل الضريبة)}
 let invLastTotal = 0;
+let invQuoteBill = null; // {id, total, items:[{key,label,qty,unit}], lineCats} لعرض المشروع المعتمد
 const inv2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 async function invContractLoad(pid){
   invContract = null; invContractShow();
@@ -8736,10 +8758,11 @@ function invContractShow(){
   const c = invContract, diff = inv2(invLastTotal - c.remaining), ok = Math.abs(diff) <= 0.05;
   const note = document.getElementById('invContractNote');
   note.style.color = ok ? 'var(--teal-dark)' : 'var(--bad)';
+  const disc = Number(document.getElementById('invDiscountTotal')?.value)||0;
   note.textContent = (c.invoiced > 0 ? `المتبقي للفوترة من العقد: ${fmtMoney(c.remaining)} ﷼ (اتفوتر ${fmtMoney(inv2(c.invoiced))})` : `قيمة العقد: ${fmtMoney(c.remaining)} ﷼ شامل الضريبة`)
-    + (ok ? ' — الفاتورة مطابقة ✅' : ` — الفاتورة ${diff > 0 ? 'أزيد' : 'أقل'} بـ ${fmtMoney(Math.abs(diff))} ﷼ ⚠️`);
+    + (ok ? ' — الفاتورة مطابقة ✅' + (disc > 0 ? ` (خصم ${fmtMoney(disc)} ﷼ قبل الضريبة)` : '') : ` — الفاتورة ${diff > 0 ? 'أزيد' : 'أقل'} بـ ${fmtMoney(Math.abs(diff))} ﷼ ⚠️`);
 }
-/* يوزّع قيمة العقد على البنود بنسبة أسعارها الحالية (ويمسح الخصومات)، والإجمالي يطلع مساوي للعقد */
+/* يطابق الإجمالي مع العقد: لو البنود أغلى → خصم مباشر، ولو أقل → توزيع بنسبة الأسعار */
 function invContractDistribute(){
   if(!invContract) return;
   const rows = [...document.querySelectorAll('#invItemsRows .itemRow')].map(row => ({
@@ -8750,6 +8773,18 @@ function invContractDistribute(){
   const weight = used.reduce((t,r) => t + r.q*r.p, 0);
   if(!used.length){ toast('ضيف البنود وأسعارها الأول'); return; }
   if(target <= 0){ toast('قيمة العقد اتفوترت بالفعل أو أقل من بنود عرض السعر المربوط'); return; }
+  // البنود أغلى من العقد: الأسعار تفضل زي ما هي والفرق خصم مباشر
+  if(!(invContract.invoiced > 0)){
+    const sum = inv2(used.reduce((t,r) => t + inv2(r.q*r.p), 0));
+    const quoteHigher = invQuoteBill && invQuoteBill.total >= invContract.remaining - 0.05;
+    if(sum >= target - 0.005 || quoteHigher){
+      rows.forEach(r => { if(r.disc && r.disc.type !== 'hidden') r.disc.value = ''; });
+      document.getElementById('invDiscountTotal').value = sum > target ? inv2(sum - target) : '';
+      recalcInvoiceTotals();
+      if(sum < target - 0.005) toast(`ناقص بنود من العرض بقيمة ${fmtMoney(inv2(target - sum))} ﷼ قبل الضريبة — أضفها، الأسعار ما اتغيرتش`);
+      return;
+    }
+  }
   rows.forEach(r => { if(r.disc && r.disc.type !== 'hidden') r.disc.value = ''; });
   const discEl = document.getElementById('invDiscountTotal'); discEl.value = '';
   used.forEach(r => { r.p = inv2(r.p * target / weight); });
@@ -8861,6 +8896,7 @@ document.addEventListener('click', async (e)=>{
       customerVatNumber: document.getElementById('invB2bToggle').checked ? document.getElementById('invCustVat').value.trim() : '',
       customerCrNumber: document.getElementById('invB2bToggle').checked ? document.getElementById('invCustCr').value.trim() : '',
       items,
+      quoteLinesQuoteId: items.some(i=>String(i.code).startsWith('QSRV:')) && invQuoteBill ? invQuoteBill.id : null,
       quotationId: invSelectedQuotation ? invSelectedQuotation.id : null,
       calcQuoteId: invSelectedCalcQuote ? invSelectedCalcQuote.id : null,
       calcSerials: invSelectedCalcQuote ? { inverter: (document.getElementById('invCalcInvSerial')?.value || '').trim() } : null,

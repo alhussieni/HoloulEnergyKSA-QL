@@ -250,6 +250,12 @@ function quoteLimits(frozen: unknown): Map<string, Limit> {
   }
   return out;
 }
+function billItems(frozen: unknown) {
+  return (Array.isArray(frozen) ? frozen : []).map((it: any) => {
+    const label = String(it?.label || "").trim(), qty = quoteQty(it?.qty) ?? 1, sell = Number(it?.sell) || 0;
+    return { key: categoryOf(label), label, qty, unit: qty > 0 ? round2(sell / qty) : 0 };
+  }).filter((i: any) => i.label && i.unit > 0);
+}
 async function loadQuote(quoteId: number) {
   return must(await supabase.from("quotes").select("id, customer_id, ref_code, ql_code, final_total, hp, created_at, frozen:snapshot->frozenItems").eq("id", quoteId).maybeSingle()) as any;
 }
@@ -370,10 +376,14 @@ Deno.serve(async (req: Request) => {
       if (readiness.error) throw readiness.error;
       const quote = project.supply_quote_id ? await loadQuote(project.supply_quote_id) : null;
       const quotes = project.customer_id ? await customerQuotes(project.customer_id) : [];
-      const compare = quote ? compareRows(quoteLimits(quote.frozen), await linesWithCategory(pid)) : [];
+      const cats = quote ? await linesWithCategory(pid) : [];
+      const compare = quote ? compareRows(quoteLimits(quote.frozen), cats) : [];
+      // invoice pricing: the quote's own unit prices per category, plus which category each line belongs to
+      const quoteBill = quote ? { id: quote.id, total: Number(quote.final_total) || 0, items: billItems(quote.frozen),
+        lineCats: Object.fromEntries(cats.map((l: any) => [l.id, l.cat])) } : null;
       return json({ ok: true, project, lines: must(lines) || [], serials: must(serials) || [], readiness: readiness.data, canAdminEdit: auth.isAdmin,
         quote: quote ? { id: quote.id, ref: quote.ql_code || quote.ref_code, total: quote.final_total, date: String(quote.created_at || "").slice(0, 10) } : null,
-        quotes, compare });
+        quotes, compare, quoteBill });
     }
 
     // ---- read: what can be added as a supply line ----
