@@ -7983,6 +7983,7 @@ let invItemSeq = 0;
 
 // ===== ربط الفاتورة بمشروع (سجل التوريد) =====
 function invSupplyReset(){
+  invContract = null; invContractShow();
   const sec = document.getElementById('invSupplySection'); if(!sec) return;
   sec.classList.add('hidden');
   const sel = document.getElementById('invSupplyProject'); if(sel) sel.innerHTML = '<option value="">— بدون ربط —</option>';
@@ -8034,6 +8035,8 @@ async function invSupplyFill(){
       }
     });
     recalcInvoiceTotals();
+    if(!invContract || invContract.projectId !== pid) await invContractLoad(pid);
+    invContractDistribute();
     note.textContent = `تمت التعبئة${skipped.length ? ' — لم يُضَف (ليس في كتالوج الفواتير، أضفه يدويًا لو لازم): '+skipped.join('، ') : ''}`;
   }catch(e){ note.textContent = ''; alert(e.message); }
 }
@@ -8226,6 +8229,10 @@ function openInvoiceModal(prefill){
           <select id="invSupplyProject" style="max-width:300px;"><option value="">— بدون ربط —</option></select>
           <button type="button" class="btn ghost small hidden" id="invSupplyFillBtn">📥 تعبئة بنود التوريد</button>
           <span id="invSupplyNote" style="font-size:12px;color:var(--muted);"></span>
+        </div>
+        <div id="invContractBox" class="hidden" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;">
+          <span id="invContractNote" style="font-size:13px;font-weight:700;"></span>
+          <button type="button" class="btn ghost small" id="invContractBtn">⚖️ وزّع قيمة العقد على البنود</button>
         </div>
       </div>
 
@@ -8422,6 +8429,8 @@ function openInvoiceModal(prefill){
     document.getElementById('invSupplyNote').textContent = e.target.value ? 'اضغط "تعبئة بنود التوريد" لإضافة الأصناف بأرقامها التسلسلية — وإصدار الفاتورة هيقفل سجل التوريد.' : '';
   });
   document.getElementById('invSupplyFillBtn').addEventListener('click', invSupplyFill);
+  document.getElementById('invSupplyProject').addEventListener('change', (e)=>invContractLoad(Number(e.target.value)||0));
+  document.getElementById('invContractBtn').addEventListener('click', invContractDistribute);
 
   document.getElementById('invAddProductBtn').addEventListener('click', async ()=>{
     try{
@@ -8611,6 +8620,59 @@ function openPackagePicker(onPick){
 }
 
 let currentQuotationItemsTotal = 0; // subtotal contributed by a linked quotation's items (server re-derives these; this is preview-only)
+/* ===== مطابقة فاتورة المشروع مع قيمة العقد ===== */
+let invContract = null; // {projectId, contract, includesVat, invoiced, remaining (شامل الضريبة)}
+let invLastTotal = 0;
+const inv2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+async function invContractLoad(pid){
+  invContract = null; invContractShow();
+  if(!pid) return;
+  try{
+    const d = await crmApi('tasks-project-billing', {projectId: pid});
+    if(Number(document.getElementById('invSupplyProject')?.value) !== pid || !(d.contract > 0)) return;
+    const gross = d.includesVat ? d.contract : d.contract * 1.15;
+    invContract = {projectId: pid, contract: d.contract, includesVat: d.includesVat, invoiced: d.invoiced, remaining: inv2(gross - d.invoiced)};
+  }catch(e){ toast('تعذر تحميل قيمة العقد: '+e.message); }
+  invContractShow();
+}
+function invContractShow(){
+  const box = document.getElementById('invContractBox'); if(!box) return;
+  box.classList.toggle('hidden', !invContract);
+  if(!invContract) return;
+  const c = invContract, diff = inv2(invLastTotal - c.remaining), ok = Math.abs(diff) <= 0.05;
+  const note = document.getElementById('invContractNote');
+  note.style.color = ok ? 'var(--teal-dark)' : 'var(--bad)';
+  note.textContent = (c.invoiced > 0 ? `المتبقي للفوترة من العقد: ${fmtMoney(c.remaining)} ﷼ (اتفوتر ${fmtMoney(inv2(c.invoiced))})` : `قيمة العقد: ${fmtMoney(c.remaining)} ﷼ شامل الضريبة`)
+    + (ok ? ' — الفاتورة مطابقة ✅' : ` — الفاتورة ${diff > 0 ? 'أزيد' : 'أقل'} بـ ${fmtMoney(Math.abs(diff))} ﷼ ⚠️`);
+}
+/* يوزّع قيمة العقد على البنود بنسبة أسعارها الحالية (ويمسح الخصومات)، والإجمالي يطلع مساوي للعقد */
+function invContractDistribute(){
+  if(!invContract) return;
+  const rows = [...document.querySelectorAll('#invItemsRows .itemRow')].map(row => ({
+    price: row.querySelector('.itPrice'), disc: row.querySelector('.itDisc'),
+    q: Number(row.querySelector('.itQty').value)||0, p: Number(row.querySelector('.itPrice').value)||0 }));
+  const used = rows.filter(r => r.q > 0 && r.p > 0);
+  const target = inv2(inv2(invContract.remaining / 1.15) - currentQuotationItemsTotal);
+  const weight = used.reduce((t,r) => t + r.q*r.p, 0);
+  if(!used.length){ toast('ضيف البنود وأسعارها الأول'); return; }
+  if(target <= 0){ toast('قيمة العقد اتفوترت بالفعل أو أقل من بنود عرض السعر المربوط'); return; }
+  rows.forEach(r => { if(r.disc && r.disc.type !== 'hidden') r.disc.value = ''; });
+  const discEl = document.getElementById('invDiscountTotal'); discEl.value = '';
+  used.forEach(r => { r.p = inv2(r.p * target / weight); });
+  // فرق التقريب يتحط على أكبر بند كميته 1، ولو مفيش يتظبط بخصم هلالات
+  const rest = () => inv2(target - used.reduce((t,r) => t + inv2(r.q*r.p), 0));
+  const one = used.filter(r => r.q === 1).sort((a,b) => b.p - a.p)[0];
+  if(one) one.p = inv2(one.p + rest());
+  else {
+    const big = used.slice().sort((a,b) => b.q*b.p - a.q*a.p)[0];
+    if(rest() > 0) big.p = inv2(big.p + Math.ceil(rest()/big.q*100 - 1e-7)/100);
+    if(rest() < 0) discEl.value = inv2(-rest());
+  }
+  used.forEach(r => { r.price.value = r.p; });
+  recalcInvoiceTotals();
+  const empty = rows.filter(r => r.q > 0 && !(r.p > 0)).length;
+  if(empty) toast(`فيه ${empty} بند من غير سعر ما دخلش في التوزيع`);
+}
 function recalcInvoiceTotals(){
   let subtotal = currentQuotationItemsTotal;
   document.querySelectorAll('#invItemsRows .itemRow').forEach(row=>{
@@ -8628,6 +8690,8 @@ function recalcInvoiceTotals(){
   document.getElementById('invSubtotalOut').textContent = fmtMoney(subtotal)+' ﷼';
   document.getElementById('invVatOut').textContent = fmtMoney(vat)+' ﷼';
   document.getElementById('invTotalOut').textContent = fmtMoney(total)+' ﷼';
+  invLastTotal = inv2(total);
+  invContractShow();
 }
 
 document.addEventListener('click', async (e)=>{
@@ -8691,6 +8755,10 @@ document.addEventListener('click', async (e)=>{
     if(!items.length && !invSelectedQuotation && !invSelectedCalcQuote){ errEl.textContent = 'لازم صنف واحد على الأقل من المنتجات/الباكدجات، أو اربط الفاتورة بعرض سعر للعميل'; return; }
     if(invalid){ errEl.textContent = invMsg || 'فيه صنف ناقص بيانات (لازم تختاره من الكتالوج بسعر صحيح)'; return; }
 
+    if(invContract && Number(document.getElementById('invSupplyProject')?.value) === invContract.projectId){
+      recalcInvoiceTotals();
+      if(Math.abs(invLastTotal - invContract.remaining) > 1 && !confirm(`إجمالي الفاتورة ${fmtMoney(invLastTotal)} ﷼ مختلف عن ${invContract.invoiced > 0 ? 'المتبقي من العقد' : 'قيمة العقد'} ${fmtMoney(invContract.remaining)} ﷼.\nتصدرها كده؟`)) return;
+    }
     { const sd = document.getElementById('invSupplyDate').value; if(sd && sd > todayStr()){ errEl.textContent = 'تاريخ التوريد لا يمكن أن يكون في المستقبل'; return; } }
     const payload = {
       customerId: invSelectedCustomer.id,

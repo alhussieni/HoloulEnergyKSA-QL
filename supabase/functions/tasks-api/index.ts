@@ -560,6 +560,22 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, region: row.region ?? null, city: row.city ?? null, district: row.district ?? null });
     }
 
+    // ================= قيمة عقد المشروع والمفوتر منه (لنافذة الفاتورة) =================
+    if (a === "tasks-project-billing") {
+      if (!(isAdmin(w) || w.kind === "rep")) deny("غير مصرّح");
+      const pid = Number(body.projectId);
+      const p = must(await supabase.from("projects").select("id, customer_id, contract_value").eq("id", pid || 0).maybeSingle()) as any;
+      if (!p) return json({ error: "المشروع غير موجود" }, 400);
+      if (!isAdmin(w)) {
+        const c = must(await supabase.from("customers").select("assigned_to").eq("id", p.customer_id).maybeSingle()) as any;
+        if (c?.assigned_to !== w.username) deny("العميل غير مسند لك");
+      }
+      const flag = must(await supabase.from("project_finance_flags").select("contract_includes_vat").eq("project_id", p.id).maybeSingle()) as any;
+      const invs = must(await supabase.from("invoices").select("total, document_type").eq("project_id", p.id)) as any[];
+      const invoiced = invs.reduce((t, i) => t + (i.document_type === "credit_note" ? -1 : 1) * (Number(i.total) || 0), 0);
+      return json({ ok: true, contract: Number(p.contract_value) || 0, includesVat: flag?.contract_includes_vat !== false, invoiced });
+    }
+
     // ================= أرقام لوحة المتابعة (عملاء + صفقات) =================
     if (a === "tasks-dashboard" || a === "tasks-dashboard-deals") {
       if (!(isAdmin(w) || w.kind === "rep")) deny("غير مصرّح");
