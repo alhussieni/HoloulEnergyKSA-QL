@@ -635,8 +635,9 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#F4E4E
           <div style="margin-top:8px"><button class="btn ghost small" id="dashTasksAll" type="button">كل المهام ←</button></div>
         </div>
       </div>
-      <div class="dashBar"><h4 class="dashH" style="margin:0">الأرقام المهمة</h4><span style="display:flex;gap:8px;align-items:center"><span class="emptyNote" id="dashUpdated"></span><button class="btn ghost small" id="dashRefresh" type="button">🔄 تحديث</button></span></div>
+      <div class="dashBar"><h4 class="dashH" style="margin:0">الأرقام المهمة</h4><span style="display:flex;gap:8px;align-items:center"><span class="emptyNote" id="dashUpdated"></span><select id="dashPeriod" style="width:auto;margin:0;padding:6px 10px"><option value="month">هذا الشهر</option><option value="last">الشهر اللي فات</option><option value="all">الكل</option></select><button class="btn ghost small" id="dashRefresh" type="button">🔄 تحديث</button></span></div>
       <div class="kpiGrid" id="kpiGrid"></div>
+      <div id="dashFinance" class="hidden"><h4 class="dashH">مالي (الوضع الحالي)</h4><div class="kpiGrid" id="financeGrid"></div></div>
       <div class="card hidden" id="dealListCard">
         <h3><span class="lbl" id="dealListTitle"></span><button class="btn ghost small" type="button" id="dealListClose">إغلاق ✖</button></h3>
         <div id="dealList"></div>
@@ -3801,7 +3802,19 @@ async function loadDashTasks(){
   }
 }
 /* الأرقام القابلة للضغط: قائمة الصفقات تحت الأرقام */
-const DASH_GROUPS = {open:'عروض مفتوحة', won:'صفقات منفذة', lost:'صفقات مفقودة', later:'متابعة لاحقًا'};
+const DASH_GROUPS = {open:'عروض مفتوحة', won:'صفقات منفذة', lost:'صفقات مفقودة', later:'متابعة لاحقًا', due:'متبقي تحصيله من العملاء'};
+const DASH_PERIOD_KEY = 'holoul_dash_period';
+function dashPeriod(){ return document.getElementById('dashPeriod').value; }
+try{ const p = localStorage.getItem(DASH_PERIOD_KEY); if(p) document.getElementById('dashPeriod').value = p; }catch(e){}
+document.getElementById('dashPeriod').addEventListener('change', ()=>{
+  try{ localStorage.setItem(DASH_PERIOD_KEY, dashPeriod()); }catch(e){}
+  loadDashboard();
+});
+document.getElementById('financeGrid').addEventListener('click', e => {
+  const tile = e.target.closest('[data-fin]'); if(!tile) return;
+  if(tile.dataset.fin === 'due'){ if(dashGroup === 'due') closeDashDeals(); else loadDashDeals('due'); return; }
+  const tb = document.querySelector(`#tabsNav button[data-tab="${tile.dataset.fin}"]`); if(tb) tb.click();
+});
 let dashGroup = null;
 async function loadDashDeals(group, silent){
   dashGroup = group;
@@ -3810,7 +3823,7 @@ async function loadDashDeals(group, silent){
   document.getElementById('dealListTitle').textContent = DASH_GROUPS[group];
   if(!silent) box.innerHTML = '<div class="loadingNote">بيحمّل...</div>';
   try{
-    const d = await crmApi('tasks-dashboard-deals', {group});
+    const d = await crmApi('tasks-dashboard-deals', {group, period: dashPeriod()});
     if(dashGroup !== group) return;
     box.innerHTML = d.deals.length ? d.deals.map(o => `<div class="followRow" data-id="${o.customerId}"><span>${escapeHtml(o.name||'بدون اسم')} · ${escapeHtml(o.phone||'')} <small style="color:var(--muted)">${escapeHtml(labelOf(SETTINGS.opportunityStages, o.stage)||'')}</small></span><b>${fmtMoney(Math.round(o.value))} ريال</b></div>`).join('')
       + (d.total > d.deals.length ? `<div class="emptyNote">معروض أعلى ${d.deals.length} من ${d.total}</div>` : '') : '<div class="emptyNote">مفيش صفقات هنا</div>';
@@ -3832,13 +3845,23 @@ async function loadDashboard(silent){
   dashBusy = true;
   loadDashTasks();
   try{
-    const [d, x] = await Promise.all([crmApi('admin-crm-stats'), crmApi('tasks-dashboard')]);
+    const [d, x] = await Promise.all([crmApi('admin-crm-stats'), crmApi('tasks-dashboard', {period: dashPeriod()})]);
     const cu = x.customers, deals = x.deals;
     const money = v => `${fmtMoney(Math.round(v))} ريال`;
-    const dealTile = (k, cls) => `<button type="button" class="stat dashTile ${cls}" data-deals="${k}"><div class="v">${deals[k].n}</div><div class="s">${money(deals[k].value)}</div><div class="l">${DASH_GROUPS[k]} ←</div></button>`;
+    const period = dashPeriod(), all = period === 'all';
+    const dealTile = (k, cls) => `<button type="button" class="stat dashTile ${cls}" data-deals="${k}"><div class="v">${deals[k].n}</div><div class="s">${money(deals[k].value)}</div><div class="l">${DASH_GROUPS[k]}${!all && (k==='open'||k==='later') ? ' (حاليًا)' : ''} ←</div></button>`;
+    // للكل: عملاء نفذوا ÷ كل العملاء. لشهر معين: صفقات منفذة ÷ (منفذة + مفقودة) خلاله
+    const closed = deals.won.n + deals.lost.n;
+    const rate = all ? (cu.total ? cu.won/cu.total*100 : 0) : (closed ? deals.won.n/closed*100 : null);
     document.getElementById('kpiGrid').innerHTML = dealTile('open','sun') + dealTile('won','') + dealTile('lost','bad') + (deals.later.n ? dealTile('later','') : '') + `
-      <div class="stat"><div class="v">${(cu.total ? cu.won/cu.total*100 : 0).toFixed(1)}%</div><div class="s">${cu.won} من ${cu.total} عميل</div><div class="l">معدل التحويل</div></div>
-      <button type="button" class="stat dashTile" id="dashCustTile"><div class="v">${cu.total}</div><div class="s">${cu.negotiating} بيتفاوض</div><div class="l">إجمالي العملاء ←</div></button>`;
+      <div class="stat"><div class="v">${rate == null ? '—' : rate.toFixed(1)+'%'}</div><div class="s">${all ? `${cu.won} من ${cu.total} عميل` : `${deals.won.n} من ${closed} صفقة محسومة`}</div><div class="l">معدل التحويل</div></div>
+      <button type="button" class="stat dashTile" id="dashCustTile"><div class="v">${all ? cu.total : x.newCustomers}</div><div class="s">${all ? `${cu.negotiating} بيتفاوض` : `من ${cu.total} إجمالي`}</div><div class="l">${all ? 'إجمالي العملاء' : 'عملاء جدد'} ←</div></button>`;
+    const fin = x.finance;
+    document.getElementById('dashFinance').classList.toggle('hidden', !fin);
+    if(fin){
+      const finTile = (k, v, label, cls) => `<button type="button" class="stat dashTile ${cls}" data-fin="${k}"><div class="v">${fmtMoney(Math.round(v))} ريال</div><div class="l">${label} ←</div></button>`;
+      document.getElementById('financeGrid').innerHTML = finTile('due', fin.receivable, 'متبقي تحصيله من العملاء', 'sun') + finTile('purchases', fin.payables, 'مستحق للموردين', 'bad') + finTile('finance', fin.cash, 'رصيد الخزنة', '');
+    }
     document.getElementById('avgGrid').innerHTML = `
       <div class="stat"><div class="v">${fmtMoney(d.avgWonValue)}</div><div class="l">متوسط سعر العروض الناجحة</div></div>
       <div class="stat bad"><div class="v">${fmtMoney(d.avgLostValue)}</div><div class="l">متوسط سعر العروض المفقودة</div></div>`;
