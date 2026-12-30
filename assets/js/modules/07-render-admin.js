@@ -1377,8 +1377,9 @@ function renderCartQuoteDocument(){
           </div>
         </div>
 
+        ${quoteTermsHtml({materials:true, start:'approval', installWarranty:false})}
         <div class="legal-note" style="margin-top:12px;font-size:11px;color:#B0432C;line-height:1.9">
-          الارتباط بهذا السعر لمدة ثلاثة أيام فقط من تاريخ العرض (${new Date().toLocaleDateString('en-GB')}).
+          الارتباط بهذا السعر لمدة ثلاثة أيام عمل فقط من تاريخ العرض (${new Date().toLocaleDateString('en-GB')}).
         </div>
         <div class="contact-note" style="margin-top:12px;text-align:center;font-size:11px;color:var(--muted);line-height:1.9">
           <b style="color:var(--ink)">للتواصل</b><br>

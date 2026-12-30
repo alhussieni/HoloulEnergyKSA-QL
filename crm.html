@@ -538,6 +538,7 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#F4E4E
 <script src="assets/js/holoul-auth.js"></script>
 <script src="assets/js/holoul-offline.js?v=20261230"></script>
 <script src="assets/js/sa-geo.js?v=20261228"></script>
+<script src="assets/js/quote-terms.js?v=20261230"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#155E85">
 </head>
@@ -4244,9 +4245,10 @@ function buildCustomerQuoteHtml(q, c){
     ${adjBlock}
     <div class="totalbar" style="justify-content:center"><div class="line"><div class="lbl">السعر النهائي شامل الضريبة</div><div class="big num">${qpFmt(fq.finalTotal)} ﷼</div></div></div>
     ${qpPaymentHtml(fq, q.snapshot && q.snapshot.toggles)}
+    ${quoteTermsHtml(qpSysType(q) ? {materials:true, start:'approval', installWarranty:fq.items.some(it=>it.on && /تركيب/.test(it.label))} : quoteTermsOpts(q.snapshot && q.snapshot.toggles))}
     <div class="legal-note" style="margin-top:12px;font-size:11px;color:#B0432C;line-height:1.9">
-      يقع على عاتق العميل تجهيز الموقع (أعمال الحفر والصب اللازمة) قبل موعد التوريد.<br>
-      الارتباط بهذا السعر لمدة ثلاثة أيام فقط من تاريخ العرض (${dateGB}).
+      ${qpSysType(q) ? '' : quoteSitePrepHtml(q.snapshot && q.snapshot.toggles)}
+      الارتباط بهذا السعر لمدة ثلاثة أيام عمل فقط من تاريخ العرض (${dateGB}).
     </div>
     <div class="support-note" style="margin-top:8px;background:#E7F8F4;border:1px solid #BDE9DF;border-radius:9px;padding:9px 12px;font-size:11.5px;color:#0B7A66">نلتزم بتوفير الدعم الفني وقطع الغيار للمنظومة حتى 10 سنوات من تاريخ التشغيل.</div>
     <div class="contact-note" style="margin-top:12px;text-align:center;font-size:11px;color:var(--muted);line-height:1.9">
@@ -4451,9 +4453,9 @@ async function openQuoteFinancials(q, c){
   }).join('');
   const tf = then ? num(then.finalTotal) : num(q.final_total), nf = cur ? num(cur.finalTotal) : null;
   const fdiff = (tf != null && nf != null) ? nf - tf : null;
-  const created = new Date(q.created_at), expires = new Date(created.getTime() + 3*24*3600*1000);
+  const created = new Date(q.created_at), expires = quoteValidUntil(created);
   const daysOver = Math.floor((Date.now() - expires.getTime())/86400000);
-  const expTxt = Date.now() > expires.getTime() ? `⏰ انتهت صلاحية العرض (٣ أيام) من ${daysOver<=0?'أقل من يوم':daysOver+' يوم'}` : `✅ العرض لسه ساري لحد ${qpDateGB(expires)}`;
+  const expTxt = Date.now() > expires.getTime() ? `⏰ انتهت صلاحية العرض (٣ أيام عمل) من ${daysOver<=0?'أقل من يوم':daysOver+' يوم'}` : `✅ العرض لسه ساري لحد ${qpDateGB(expires)}`;
   let verdict, vColor;
   if(!cur){ verdict = 'تعذر إعادة حساب العرض بأسعار اليوم (مواصفات العرض غير محفوظة بالكامل).'; vColor = '#84630A'; }
   else if(fdiff == null){ verdict = 'مفيش إجمالي محفوظ للمقارنة.'; vColor = '#84630A'; }

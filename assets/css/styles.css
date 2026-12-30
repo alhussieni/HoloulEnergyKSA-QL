@@ -976,3 +976,13 @@ html.embed-mode body{ padding-top:0; }
 .pdf-compact .support-note{background:var(--sand)!important;border-color:var(--line)!important;color:var(--night)!important;}
 /* html2canvas يقطّع الحروف العربية لو فيه تباعد بين الحروف */
 .pdf-compact, .pdf-compact *{letter-spacing:normal!important;}
+
+/* تنويهات عرض السعر */
+.quote-terms{margin:10px 0 0;padding-inline-start:18px;font-size:11.5px;line-height:1.8;color:var(--ink);}
+@media print{.quote-terms{font-size:9px!important;line-height:1.5!important;margin-top:5px!important;}}
+.pdf-compact .quote-terms{font-size:9px!important;line-height:1.5!important;margin-top:5px!important;}
+/* الترويسة في صف واحد ومسافة أقل بين الدفعات، عشان العرض يفضل في صفحة واحدة */
+@media print{#quotePrintArea .quote-banner{flex-wrap:nowrap!important;}#quotePrintArea .pay3{margin-top:2px!important;}#quotePrintArea .pay3 div{padding:3px 7px!important;}}
+.pdf-compact .quote-banner{flex-wrap:nowrap!important;}
+.pdf-compact .pay3{margin-top:2px!important;}
+.pdf-compact .pay3 div{padding:3px 7px!important;}

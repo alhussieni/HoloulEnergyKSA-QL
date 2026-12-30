@@ -242,9 +242,10 @@ function renderIrrigationCalc(){
           }
         })()}
 
+        ${quoteTermsHtml(quoteTermsOpts(state.toggles))}
         <div class="legal-note" style="margin-top:12px;font-size:11px;color:#B0432C;line-height:1.9">
-          يقع على عاتق العميل تجهيز الموقع (أعمال الحفر والصب اللازمة) قبل موعد التوريد.<br>
-          الارتباط بهذا السعر لمدة ثلاثة أيام فقط من تاريخ العرض (${new Date().toLocaleDateString('en-GB')}).
+          ${quoteSitePrepHtml(state.toggles)}
+          الارتباط بهذا السعر لمدة ثلاثة أيام عمل فقط من تاريخ العرض (${new Date().toLocaleDateString('en-GB')}).
         </div>
         <div class="support-note" style="margin-top:8px;background:#E7F8F4;border:1px solid #BDE9DF;border-radius:9px;padding:9px 12px;font-size:11.5px;color:#0B7A66">
           نلتزم بتوفير الدعم الفني وقطع الغيار للمنظومة حتى 10 سنوات من تاريخ التشغيل.
@@ -378,8 +379,9 @@ function renderQuoteBomAndTotal(q, introText, qtyEdit){
       </div>
     </div>
     ${renderSupplyInstallSplit(q)}
+    ${quoteTermsHtml({materials:true, start:'approval', installWarranty:q.items.some(it=>it.on!==false && /install|تركيب/.test(String(it.key||'')+String(it.label||'')))})}
     <div class="legal-note" style="margin-top:12px;font-size:11px;color:#B0432C;line-height:1.9">
-      الارتباط بهذا السعر لمدة ثلاثة أيام فقط من تاريخ العرض (${new Date().toLocaleDateString('en-GB')}).
+      الارتباط بهذا السعر لمدة ثلاثة أيام عمل فقط من تاريخ العرض (${new Date().toLocaleDateString('en-GB')}).
     </div>
     <div class="contact-note" style="margin-top:12px;text-align:center;font-size:11px;color:var(--muted);line-height:1.9">
       <b style="color:var(--ink)">للتواصل</b><br>${companyContactHtml()}
