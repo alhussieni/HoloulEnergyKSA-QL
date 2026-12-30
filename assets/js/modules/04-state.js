@@ -11,6 +11,7 @@ const state = {
   upsizeDecision: null, // { key, ok } — قرار المندوب في رسالة تكبير الانفرتر لنفس المدخلات
   discountOverrideIdx: null,
   specialDiscountAmt: 0,
+  discountNote: '', // ملاحظة بتظهر بجوار سطر الخصم في العرض
   totalDiscount: null, // {mode:'amt'|'pct', v} = إجمالي خصم معدّل يدويًا؛ null = خصم الفئة بس
   discountMode: 'amt', specialDiscountPct: 0, // 'pct' = الخصم الخاص كنسبة (حاسبة الري)
   toggles: {panel:true, inverter:true, ip65:false, combiner:true, cables:true, mc4:true,
@@ -216,11 +217,11 @@ document.addEventListener('click', e=>{
 });
 function inputSig(o){
   const notes = (o === state) ? cleanNotes() : (o && o.itemNotes) || {};
-  return JSON.stringify([o.hp, o.panelIdx, o.structureType || 'FIXED', o.toggles || {}, o.specialDiscountAmt || 0, o.discountOverrideIdx == null ? null : o.discountOverrideIdx, notes, o.panelsPerStringAdjust || 0, o.stringsAdjust || 0, o.inverterPowerIncrease || 0, o === state ? upsizeRejected() : o.inverterAutoUpsize === false, o === state ? pumpPct() : (o.specialDiscountPct || 0), o === state ? totalDiscountInput() : {totalDiscountPct:o.totalDiscountPct, totalDiscountAmt:o.totalDiscountAmt}]);
+  return JSON.stringify([o.hp, o.panelIdx, o.structureType || 'FIXED', o.toggles || {}, o.specialDiscountAmt || 0, o.discountOverrideIdx == null ? null : o.discountOverrideIdx, notes, o.panelsPerStringAdjust || 0, o.stringsAdjust || 0, o.inverterPowerIncrease || 0, o === state ? upsizeRejected() : o.inverterAutoUpsize === false, o === state ? pumpPct() : (o.specialDiscountPct || 0), o === state ? totalDiscountInput() : {totalDiscountPct:o.totalDiscountPct, totalDiscountAmt:o.totalDiscountAmt}, o.discountNote || '']);
 }
 function phoneTail(v){ return String(v||'').replace(/\D/g,'').slice(-9); }
 function currentQuoteKey(q){
-  return JSON.stringify([state.hp, state.panelIdx, state.structureType, state.toggles, state.specialDiscountAmt, state.discountOverrideIdx, state.client, state.clientPhone, Math.round(q.finalTotal), cleanNotes(), state.panelsPerStringAdjust || 0, state.stringsAdjust || 0, state.inverterPowerIncrease || 0, upsizeRejected(), pumpPct(), totalDiscountInput()]);
+  return JSON.stringify([state.hp, state.panelIdx, state.structureType, state.toggles, state.specialDiscountAmt, state.discountOverrideIdx, state.client, state.clientPhone, Math.round(q.finalTotal), cleanNotes(), state.panelsPerStringAdjust || 0, state.stringsAdjust || 0, state.inverterPowerIncrease || 0, upsizeRejected(), pumpPct(), totalDiscountInput(), state.discountNote]);
 }
 function qlDisplay(q){
   if(savedQuoteInfo && savedQuoteInfo.key === currentQuoteKey(q)){
@@ -262,6 +263,7 @@ async function saveLead(q){
   if(pumpPct() > 0){ snapshot.specialDiscountPct = pumpPct(); snapshot.specialDiscountAmt = 0; }
   if(state.totalDiscount) Object.assign(snapshot, totalDiscountInput(), { specialDiscountAmt: 0 });
   { const n = cleanNotes(); if(Object.keys(n).length) snapshot.itemNotes = n; }
+  if(state.discountNote) snapshot.discountNote = state.discountNote;
   if(revisionParent && revisionParent.phone === phoneTail(state.clientPhone) && (revisionParent.explicit || revisionParent.hp === state.hp)){
     snapshot.revisionOf = revisionParent.ref;
   }
@@ -312,7 +314,7 @@ async function saveSystemQuote(kind){
   const q = systemQuoteOf(kind);
   if(!q || !Array.isArray(q.items)) return null;
   const notes = cleanNotes();
-  const key = JSON.stringify([kind, Math.round(q.finalTotal), state.client, state.clientPhone, q.items.map(it=>[it.key||it.label, it.qty, it.on!==false]), notes]);
+  const key = JSON.stringify([kind, Math.round(q.finalTotal), state.client, state.clientPhone, q.items.map(it=>[it.key||it.label, it.qty, it.on!==false]), notes, state.discountNote]);
   if(savedSystemQuoteInfo && savedSystemQuoteInfo.key === key) return savedSystemQuoteInfo;
   const items = q.items.map(it=>({ key: it.key, label: it.label, on: it.on !== false, sell: it.sell == null ? null : it.sell, type: it.type, qty: it.qty, warranty: it.warranty }));
   const snapshot = {
@@ -329,6 +331,7 @@ async function saveSystemQuote(kind){
     engineInput: JSON.parse(JSON.stringify(kind === 'offgrid' ? buildOffgridInput() : buildOngridInput()))
   };
   if(Object.keys(notes).length) snapshot.itemNotes = notes;
+  if(state.discountNote) snapshot.discountNote = state.discountNote;
   logLead({ name: state.client, phone: state.clientPhone, hp: null, total: Math.round(q.finalTotal), date: new Date().toISOString() });
   const res = await postSaveQuote({ clientName: state.client, clientPhone: state.clientPhone, hp: null, finalTotal: Math.round(q.finalTotal), snapshot });
   if(res && res.ok){
@@ -404,6 +407,7 @@ function loadPrevLead(lead){
   state.inverterPowerIncrease = s.inverterPowerIncrease || 0;
   restoreUpsize(s);
   setQuoteNotes(s.itemNotes);
+  state.discountNote = s.discountNote || '';
   if(discountUnlocked) state.discountOverrideIdx = s.discountOverrideIdx ?? null;
   refresh();
 }
@@ -431,6 +435,7 @@ function applyCrmEditHandoff(){
   state.inverterPowerIncrease = s.inverterPowerIncrease || 0;
   restoreUpsize(s);
   setQuoteNotes(s.itemNotes);
+  state.discountNote = s.discountNote || '';
   if(typeof discountUnlocked !== 'undefined' && discountUnlocked) state.discountOverrideIdx = s.discountOverrideIdx ?? null;
   revisionParent = h.refCode ? { ref: h.refCode, phone: phoneTail(state.clientPhone), hp: s.hp, explicit: true, sig: inputSig(s), ql: h.qlCode || null, total: (h.total != null ? Math.round(Number(h.total)) : null) } : null;
   try{

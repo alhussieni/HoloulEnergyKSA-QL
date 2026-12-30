@@ -91,6 +91,9 @@ function renderIrrigationCalc(){
             <button class="btn small" id="specialdiscount_confirm" type="button" style="flex:1">تأكيد</button>
           </div>
           <div class="note" style="font-size:11px;margin:4px 0 6px">${q ? `خصم الفئة: ${fmt(q.discountTotal)} ﷼ (${pctOf(q.discountTotal, q.sellTotal)}%). ` : ''}${maxTotalDiscountOf(adminFinancials) ? `أقصى إجمالي خصم: ${maxTotalDiscountOf(adminFinancials).pct}% = ${maxTotalDiscountOf(adminFinancials).amt.toLocaleString('en-US')} ﷼ (أقل ربح ${MIN_MARGIN_PCT}%). ` : ''}عدّل أي خانة والتانية تتحسب. امسح الخانتين للرجوع لخصم الفئة.</div>` : ''}
+          ${discountUnlocked ? `
+          <label>ملاحظة الخصم <span style="color:var(--muted);font-weight:400">(اختياري، بتظهر للعميل بجوار الخصم)</span></label>
+          <input type="text" id="in_discnote" maxlength="120" value="${escAttr(state.discountNote)}" placeholder="مثال: عرض خاص لنهاية السنة">` : ''}
         </details>
       </div>
 
@@ -213,7 +216,7 @@ function renderIrrigationCalc(){
         ${((q.discountTotal + q.manualDiscountAmt) > 0) ? `
         <div class="note" style="margin-top:10px">
           <div style="display:flex;justify-content:space-between;padding:3px 0"><span>السعر الأساسي</span><span class="num" style="color:var(--ink)">${fmt(q.sellTotal)} ﷼</span></div>
-          ${renderPriceAdjustLine(q.discountTotal + q.manualDiscountAmt)}
+          ${renderPriceAdjustLine(q.discountTotal + q.manualDiscountAmt, state.discountNote)}
           <div style="display:flex;justify-content:space-between;padding:3px 0;font-weight:600"><span>الصافي بعد الخصم (قبل الضريبة)</span><span class="num" style="color:var(--ink)">${fmt(q.netAfterManual)} ﷼</span></div>
           <div style="display:flex;justify-content:space-between;padding:3px 0"><span>ضريبة القيمة المضافة (${q.netAfterManual ? (q.vat/q.netAfterManual*100).toFixed(0) : 15}%)</span><span class="num" style="color:var(--ink)">${fmt(q.vat)} ﷼</span></div>
         </div>` : ''}
@@ -274,9 +277,9 @@ function renderIrrigationCalc(){
 // price. A negative combined amount means the special-discount field was
 // used to RAISE the price rather than lower it, so we flip the label/sign
 // instead of showing a confusing "- -1,000 ﷼".
-function renderPriceAdjustLine(combinedAmt){
+function renderPriceAdjustLine(combinedAmt, note){
   const isIncrease = combinedAmt < 0;
-  return `<div style="display:flex;justify-content:space-between;padding:3px 0;color:${isIncrease?'var(--teal-dark)':'var(--bad)'}"><span>${isIncrease?'زيادة':'الخصم'}</span><span class="num">${isIncrease?'+':'-'} ${fmt(Math.abs(combinedAmt))} ﷼</span></div>`;
+  return `<div style="display:flex;justify-content:space-between;padding:3px 0;color:${isIncrease?'var(--teal-dark)':'var(--bad)'}"><span>${isIncrease?'زيادة':'الخصم'}${!isIncrease && note ? ` <span style="color:var(--muted);font-weight:400">(${esc(note)})</span>` : ''}</span><span class="num" style="white-space:nowrap">${isIncrease?'+':'-'} ${fmt(Math.abs(combinedAmt))} ﷼</span></div>`;
 }
 
 function renderQuoteHeaderBanner(){
@@ -368,7 +371,7 @@ function renderQuoteBomAndTotal(q, introText, qtyEdit){
     ${((q.discountTotal + q.manualDiscountAmt) > 0) ? `
     <div class="note" style="margin-top:10px">
       <div style="display:flex;justify-content:space-between;padding:3px 0"><span>السعر الأساسي</span><span class="num" style="color:var(--ink)">${fmt(q.sellTotal)} ﷼</span></div>
-      ${renderPriceAdjustLine(q.discountTotal + q.manualDiscountAmt)}
+      ${renderPriceAdjustLine(q.discountTotal + q.manualDiscountAmt, state.discountNote)}
       <div style="display:flex;justify-content:space-between;padding:3px 0;font-weight:600"><span>الصافي بعد الخصم (قبل الضريبة)</span><span class="num" style="color:var(--ink)">${fmt(q.netAfterManual)} ﷼</span></div>
       <div style="display:flex;justify-content:space-between;padding:3px 0"><span>ضريبة القيمة المضافة</span><span class="num" style="color:var(--ink)">${fmt(q.vat)} ﷼</span></div>
     </div>` : ''}

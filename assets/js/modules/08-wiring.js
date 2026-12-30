@@ -445,6 +445,8 @@ function wire(){
     if(currentView==='products' && cartQuoteView) wireAdminInfo(async()=>{ await loadCartAdminInfo(); render(); });
     const cartSpecialAmtBtn = document.getElementById('cartSpecialAmtBtn');
     if(cartSpecialAmtBtn) cartSpecialAmtBtn.onclick = applyCartSpecial;
+    const cartDiscNote = document.getElementById('cartDiscNoteInput');
+    if(cartDiscNote) cartDiscNote.onchange = ()=>{ cartDiscountNote = cartDiscNote.value.trim(); render(); };
     const cartSpecialAmtInput = document.getElementById('cartSpecialAmtInput');
     if(cartSpecialAmtInput) cartSpecialAmtInput.onkeydown = e=>{ if(e.key === 'Enter') applyCartSpecial(); };
     const cartModeDetailedBtn = document.getElementById('cartModeDetailedBtn');
@@ -562,6 +564,8 @@ function wire(){
       state.totalDiscount = { mode, v };
       scheduleRefresh();
     };
+    const discNote = document.getElementById('in_discnote');
+    if(discNote) discNote.onchange = ()=>{ state.discountNote = discNote.value.trim(); scheduleRefresh(); };
     const specBtn = document.getElementById('specialdiscount_confirm');
     if(specBtn) specBtn.onclick = confirmSpecialDiscount;
     const specInput = document.getElementById('in_specialdiscount');

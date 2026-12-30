@@ -549,7 +549,7 @@ let cartAdminInfoSig = '';
 let cartAdminInfoLoading = false;
 function cartInfoSig(){
   const t = cartTotals();
-  return JSON.stringify([productCart.map(c=>[c.name, c.price, c.qty]), cartExtraLines().map(l=>l.amount), cartRound2(t.adj)]);
+  return JSON.stringify([productCart.map(c=>[c.name, c.price, c.qty]), cartExtraLines().map(l=>l.amount), cartRound2(t.adj), cartDiscountNote]);
 }
 async function loadCartAdminInfo(){
   if(!adminTokenMem || !(adminInfoUnlocked || discountUnlocked) || !productCart.length){ cartAdminInfo = null; cartAdminInfoError = false; return null; }
@@ -665,6 +665,7 @@ function cartBlankExtrasSel(){
 }
 let cartExtrasSel = cartBlankExtrasSel();   // اختيار المندوب: تفعيل + كمية يدوية + سعر (لو الأدمن فاتح التعديل)
 let cartSpecialAmt = 0;             // موجب = خصم، سالب = زيادة (نفس "خصم خاص" في الحاسبة)
+let cartDiscountNote = '';          // ملاحظة بتظهر بجوار سطر الخصم
 
 function cartPanelStats(){
   let panels = 0, watts = 0;
@@ -722,7 +723,7 @@ function cartExtraLines(){
 function cartQuoteSig(){
   return JSON.stringify([cartDisplayMode, phoneTail(cartClientPhone), String(cartClientName||'').trim(),
     productCart.map(c=>[c.name, c.category, +c.price||0, c.qty||1]),
-    cartExtraLines().map(l=>[l.key, l.qty, l.unitPrice, l.amount]), +cartSpecialAmt || 0, cartNotesOnly()]);
+    cartExtraLines().map(l=>[l.key, l.qty, l.unitPrice, l.amount]), +cartSpecialAmt || 0, cartNotesOnly(), cartDiscountNote]);
 }
 // ملاحظات السلة بس (p:/x:) عشان ملاحظات عروض المنظومات ما تتخلطش معاها
 function cartNotesOnly(){
@@ -732,7 +733,7 @@ function cartNotesOnly(){
 }
 function cartResetQuoteMeta(){
   cartSavedInfo = null; cartRevisionParent = null; cartPrevMatches = []; cartDisplayMode = 'detailed';
-  cartExtrasSel = cartBlankExtrasSel(); cartSpecialAmt = 0;
+  cartExtrasSel = cartBlankExtrasSel(); cartSpecialAmt = 0; cartDiscountNote = '';
   Object.keys(quoteItemNotes).forEach(k=>{ if(k.startsWith('p:') || k.startsWith('x:')) delete quoteItemNotes[k]; });
 }
 function cartRefText(){
@@ -1054,6 +1055,7 @@ async function saveCartQuote(){
     subtotal: cartRound2(subtotal), vat: cartRound2(vat), total: cartRound2(total)
   };
   { const n = cartNotesOnly(); if(Object.keys(n).length) snapshot.itemNotes = n; }
+  if(cartDiscountNote && adj > 0) snapshot.discountNote = cartDiscountNote;
   if(par && par.ref && par.phone === phoneT) snapshot.revisionOf = par.ref;
   logLead({name:cartClientName, phone:cartClientPhone, hp:null, total:Math.round(total), date:new Date().toISOString()});
   let res = null;
@@ -1198,6 +1200,7 @@ function cartLoadPrev(m){
     if(cartExtrasSel[e.key]) cartExtrasSel[e.key] = { on:true, qty:(e.mode === 'fixed' ? null : e.qty), price:e.unitPrice };
   });
   cartSpecialAmt = +s.specialDiscountAmt || 0;
+  cartDiscountNote = s.discountNote || '';
   { const keep = {}; Object.keys(quoteItemNotes).forEach(k=>{ if(!(k.startsWith('p:') || k.startsWith('x:'))) keep[k] = quoteItemNotes[k]; });
     quoteItemNotes = Object.assign(keep, s.itemNotes || {}); }
   cartSavedInfo = null;
@@ -1246,6 +1249,8 @@ function renderCartAdjustCard(){
         <button class="btn small" id="cartSpecialAmtBtn" type="button">تأكيد</button>
       </div>
       <div class="notice-row" style="margin-top:6px">${infoIcon(`مبلغ صريح بالريال يُخصم من إجمالي البنود قبل الضريبة — استخدم رقمًا سالبًا مثل ‎-1000 لزيادة السعر بدلًا من خصمه. الخصم لا يتجاوز هامش الأصناف (لا بيع تحت التكلفة).`)}</div>
+      <label style="margin-top:8px">ملاحظة الخصم <span style="color:var(--muted);font-weight:400">(اختياري، بتظهر للعميل بجوار الخصم)</span></label>
+      <input type="text" id="cartDiscNoteInput" maxlength="120" value="${escAttr(cartDiscountNote)}">
       <div id="cartMaxDiscLine" class="note" style="margin-top:8px;font-size:11px">${cartMaxDiscText()}</div>` : `
       <button class="btn ghost small" id="cartUnlockDiscountBtn" type="button">فك القفل</button>
       <div class="notice-row" style="margin-top:6px">${infoIcon(`الخصم والزيادة مقفولين بكلمة سر الأدمن.`)}</div>`}
@@ -1366,7 +1371,7 @@ function renderCartQuoteDocument(){
           </tbody>`}
         </table>
         <div class="note" style="margin-top:10px">
-          ${adj ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>إجمالي البنود</span><span class="num" style="color:var(--ink)">${fmt(gross)} ﷼</span></div>${renderPriceAdjustLine(adj)}` : ''}
+          ${adj ? `<div style="display:flex;justify-content:space-between;padding:3px 0"><span>إجمالي البنود</span><span class="num" style="color:var(--ink)">${fmt(gross)} ﷼</span></div>${renderPriceAdjustLine(adj, cartDiscountNote)}` : ''}
           <div style="display:flex;justify-content:space-between;padding:3px 0"><span>الإجمالي بدون ضريبة</span><span class="num" style="color:var(--ink)">${fmt(subtotal)} ﷼</span></div>
           <div style="display:flex;justify-content:space-between;padding:3px 0"><span>ضريبة القيمة المضافة (15%)</span><span class="num" style="color:var(--ink)">${fmt(vat)} ﷼</span></div>
         </div>

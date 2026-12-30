@@ -4266,7 +4266,7 @@ function buildCustomerQuoteHtml(q, c){
   const adjBlock = adj !== 0 ? `
     <div class="note" style="margin-top:10px">
       <div style="display:flex;justify-content:space-between;padding:3px 0"><span>السعر الأساسي</span><span class="num" style="color:var(--ink)">${qpFmt(fq.sellTotal)} ﷼</span></div>
-      <div style="display:flex;justify-content:space-between;padding:3px 0;color:${isInc?'var(--teal-dark)':'var(--bad)'}"><span>${isInc?'زيادة':'الخصم'}</span><span class="num">${isInc?'+':'-'} ${qpFmt(Math.abs(adj))} ﷼</span></div>
+      <div style="display:flex;justify-content:space-between;padding:3px 0;color:${isInc?'var(--teal-dark)':'var(--bad)'}"><span>${isInc?'زيادة':'الخصم'}${!isInc && q.snapshot?.discountNote ? ` <span style="color:var(--muted);font-weight:400">(${escapeHtml(q.snapshot.discountNote)})</span>` : ''}</span><span class="num" style="white-space:nowrap">${isInc?'+':'-'} ${qpFmt(Math.abs(adj))} ﷼</span></div>
       <div style="display:flex;justify-content:space-between;padding:3px 0;font-weight:600"><span>الصافي بعد الخصم (قبل الضريبة)</span><span class="num" style="color:var(--ink)">${qpFmt(fq.netAfterManual)} ﷼</span></div>
       <div style="display:flex;justify-content:space-between;padding:3px 0"><span>ضريبة القيمة المضافة (${fq.netAfterManual ? (fq.vat/fq.netAfterManual*100).toFixed(0) : 15}%)</span><span class="num" style="color:var(--ink)">${qpFmt(fq.vat)} ﷼</span></div>
     </div>` : '';
@@ -4587,7 +4587,7 @@ function openQuoteDetail(q, c, all){
       </table>
       <div style="margin-top:12px;max-width:380px;margin-inline-start:auto;font-size:13px;">
         <div style="display:flex;justify-content:space-between;padding:3px 0;"><span>السعر الأساسي (قبل الخصم)</span><b>${qpFmt(fq.sellTotal)} ﷼</b></div>
-        ${adj!==0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0;color:${adj<0?'#0B7A66':'#B0432C'};"><span>${adj<0?'زيادة':'الخصم'}</span><b>${adj<0?'+':'-'} ${qpFmt(Math.abs(adj))} ﷼</b></div>` : ''}
+        ${adj!==0 ? `<div style="display:flex;justify-content:space-between;padding:3px 0;color:${adj<0?'#0B7A66':'#B0432C'};"><span>${adj<0?'زيادة':'الخصم'}${adj>0 && q.snapshot?.discountNote ? ` (${escapeHtml(q.snapshot.discountNote)})` : ''}</span><b>${adj<0?'+':'-'} ${qpFmt(Math.abs(adj))} ﷼</b></div>` : ''}
         <div style="display:flex;justify-content:space-between;padding:3px 0;"><span>الصافي قبل الضريبة</span><b>${qpFmt(fq.netAfterManual)} ﷼</b></div>
         <div style="display:flex;justify-content:space-between;padding:3px 0;"><span>ضريبة القيمة المضافة</span><b>${qpFmt(fq.vat)} ﷼</b></div>
         <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:2px solid #122436;margin-top:4px;font-size:16px;"><span>الإجمالي شامل الضريبة</span><b>${qpFmt(fq.finalTotal)} ﷼</b></div>
@@ -4611,7 +4611,7 @@ function openQuoteDetail(q, c, all){
       <div style="margin-top:12px;max-width:380px;margin-inline-start:auto;font-size:13px;">
         <div style="display:flex;justify-content:space-between;padding:3px 0;"><span>إجمالي الأصناف</span><b>${qpFmt(cs.itemsSubtotal)} ﷼</b></div>
         ${cExtras.length?`<div style="display:flex;justify-content:space-between;padding:3px 0;"><span>التركيب والنقل</span><b>${qpFmt(cs.extrasSubtotal)} ﷼</b></div>`:''}
-        ${cAdj!==0?`<div style="display:flex;justify-content:space-between;padding:3px 0;color:${cAdj<0?'#0B7A66':'#B0432C'};"><span>${cAdj<0?'زيادة':'الخصم'}</span><b>${cAdj<0?'+':'-'} ${qpFmt(Math.abs(cAdj))} ﷼</b></div>`:''}
+        ${cAdj!==0?`<div style="display:flex;justify-content:space-between;padding:3px 0;color:${cAdj<0?'#0B7A66':'#B0432C'};"><span>${cAdj<0?'زيادة':'الخصم'}${cAdj>0 && q.snapshot?.discountNote ? ` (${escapeHtml(q.snapshot.discountNote)})` : ''}</span><b>${cAdj<0?'+':'-'} ${qpFmt(Math.abs(cAdj))} ﷼</b></div>`:''}
         <div style="display:flex;justify-content:space-between;padding:3px 0;"><span>الصافي قبل الضريبة</span><b>${qpFmt(cs.subtotal)} ﷼</b></div>
         <div style="display:flex;justify-content:space-between;padding:3px 0;"><span>ضريبة القيمة المضافة</span><b>${qpFmt(cs.vat)} ﷼</b></div>
         <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:2px solid #122436;margin-top:4px;font-size:16px;"><span>الإجمالي شامل الضريبة</span><b>${qpFmt(cs.total)} ﷼</b></div>
