@@ -13,10 +13,10 @@ function quoteTermsOpts(toggles){
     installWarranty: hasInstall,
   };
 }
-/* سطر تجهيز الموقع يظهر بس لو الخرسانة والأعمال المدنية مش داخلين في السعر */
+/* سطر تجهيز الموقع يظهر بس مع التركيب (أو التوريد والتركيب) */
 function quoteSitePrepHtml(toggles){
   const t = toggles || {};
-  return (t.concrete && t.civilworks) ? '' : 'يقع على عاتق العميل تجهيز الموقع (أعمال الحفر والصب اللازمة) قبل موعد التوريد.<br>';
+  return (t.civilworks || t.elecworks) ? 'يقع على عاتق العميل تجهيز الموقع (أعمال الحفر والصب اللازمة) قبل موعد التوريد.<br>' : '';
 }
 function quoteTermsHtml(o){
   const lines = [];
