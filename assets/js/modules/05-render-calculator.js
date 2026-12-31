@@ -199,7 +199,9 @@ function renderIrrigationCalc(){
 
       <div class="card">
         <h3>تفصيل عرض السعر</h3>
-        <table class="bom${anyNoteFor(q.items.map(it=>it.key||it.label)) ? ' has-notes' : ''}">
+        ${(state.detailedView && (adminTokenMem || (typeof HoloulAuth !== 'undefined' && HoloulAuth.token('admin'))))
+          ? quoteDetailedHtml(q, { notes: cleanNotes(), discountNote: state.discountNote })
+          : `<table class="bom${anyNoteFor(q.items.map(it=>it.key||it.label)) ? ' has-notes' : ''}">
           <thead><tr><th>#</th><th>المكونات</th><th>النوع</th><th>العدد</th><th>الضمان</th>${noteTh()}</tr></thead>
           <tbody>
             ${q.items.map((it,i)=>`
@@ -219,7 +221,7 @@ function renderIrrigationCalc(){
           ${renderPriceAdjustLine(q.discountTotal + q.manualDiscountAmt, state.discountNote)}
           <div style="display:flex;justify-content:space-between;padding:3px 0;font-weight:600"><span>الصافي بعد الخصم (قبل الضريبة)</span><span class="num" style="color:var(--ink)">${fmt(q.netAfterManual)} ﷼</span></div>
           <div style="display:flex;justify-content:space-between;padding:3px 0"><span>ضريبة القيمة المضافة (${q.netAfterManual ? (q.vat/q.netAfterManual*100).toFixed(0) : 15}%)</span><span class="num" style="color:var(--ink)">${fmt(q.vat)} ﷼</span></div>
-        </div>` : ''}
+        </div>` : ''}`}
         <div class="totalbar" style="justify-content:center">
           <div class="line">
             <div class="lbl">السعر النهائي شامل الضريبة</div>
@@ -260,7 +262,7 @@ function renderIrrigationCalc(){
 
         <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap" class="no-print">
           <button class="btn" onclick="handlePrint()">🖨️ طباعة / حفظ PDF</button>
-          ${(adminTokenMem || (typeof HoloulAuth !== 'undefined' && HoloulAuth.token('admin'))) ? '<button class="btn ghost" onclick="handlePrintDetailed()">🧾 طباعة تفصيلية (أسعار البنود)</button>' : ''}
+          ${(adminTokenMem || (typeof HoloulAuth !== 'undefined' && HoloulAuth.token('admin'))) ? `<button class="btn ghost" onclick="toggleDetailedQuote()">${state.detailedView ? '↩️ العرض العادي' : '🧾 عرض تفصيلي (أسعار البنود)'}</button>` : ''}
           <button class="btn" style="background:#25D366;color:#fff" onclick="sendQuoteToClientWhatsapp()">📤 إرسال العرض للعميل (واتساب)</button>
           <button class="btn ghost" style="border-color:#25D366;color:#0B7A66" onclick="sendLeadWhatsapp()">💬 إشعار الشركة بالطلب</button>
         </div>

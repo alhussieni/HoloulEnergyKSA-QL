@@ -986,3 +986,9 @@ html.embed-mode body{ padding-top:0; }
 .pdf-compact .quote-banner{flex-wrap:nowrap!important;}
 .pdf-compact .pay3{margin-top:2px!important;}
 .pdf-compact .pay3 div{padding:3px 7px!important;}
+
+/* العرض التفصيلي على الموبايل: أعمدة أكتر، فمساحات وخط أصغر عشان الصفحة ما تتسحبش بالعرض */
+@media screen and (max-width:600px){
+  table.qd-table th, table.qd-table td{padding:6px 2px!important;font-size:9.5px!important;word-break:break-word;}
+  table.qd-table td.num{word-break:normal;}
+}
