@@ -364,13 +364,56 @@ async function loadPortfolio(){
   portfolioLoading = true;
   portfolioError = null;
   try{
-    const data = await callEngine('get-portfolio', {});
+    const [data] = await Promise.all([callEngine('get-portfolio', {}), loadPortfolioStats()]);
     cachedPortfolio = data.portfolio || null;
   }catch(e){
     portfolioError = e.message || 'تعذر الاتصال بالخادم';
   }
   portfolioLoading = false;
   render();
+}
+
+// عداد المشاريع التلقائي من النظام (رقم فقط) — لو فشل بيظهر الرقم المحفوظ
+let portfolioStats = null;
+async function loadPortfolioStats(){
+  try{
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/public_portfolio_stats', { method:'POST',
+      headers:{ 'Content-Type':'application/json', 'apikey':SUPABASE_ANON_KEY, 'Authorization':'Bearer '+SUPABASE_ANON_KEY }, body:'{}' });
+    if(r.ok) portfolioStats = await r.json();
+  }catch(e){}
+}
+const pfKpiValue = k => (k.auto === 'projects' && portfolioStats && portfolioStats.projects != null) ? portfolioStats.projects : k.v;
+
+// مسودات البورتفوليو: مشاريع مكتملة في النظام ولسه ملهاش كارت
+let pfHarvest = null;
+let pfCandidates = null, pfCandidatesErr = '', pfCandidatesLoading = false;
+async function loadPfCandidates(){
+  if(pfCandidatesLoading) return;
+  pfCandidatesLoading = true;
+  try{
+    const r = await fetch(SUPABASE_URL + '/functions/v1/tasks-api', { method:'POST',
+      headers:{ 'Content-Type':'application/json', 'apikey':SUPABASE_ANON_KEY, 'Authorization':'Bearer '+SUPABASE_ANON_KEY },
+      body: JSON.stringify({ action:'tasks-portfolio-candidates', adminToken: adminTokenMem }) });
+    const d = await r.json();
+    if(!r.ok || d.error) throw new Error(d.error || 'تعذر التحميل');
+    pfCandidates = d.projects || []; pfCandidatesErr = '';
+  }catch(e){ pfCandidates = []; pfCandidatesErr = e.message || 'تعذر التحميل'; }
+  pfCandidatesLoading = false;
+  if(currentView === 'admin'){ if(pfHarvest) pfHarvest(); render(); }
+}
+function pfDraftsHtml(){
+  const pf = adminConfig.portfolio || {};
+  if(currentAdminSection !== 'portfolio') return '';
+  if(pfCandidates === null){ setTimeout(loadPfCandidates, 0); return '<div class="note">جارِ تحميل مشاريع النظام…</div>'; }
+  if(pfCandidatesErr) return `<div class="note" style="color:var(--bad)">${esc(pfCandidatesErr)}</div>`;
+  const used = new Set([...(pf.projects||[]).map(p=>p.projectId), ...(pf.dismissed||[])]);
+  const list = pfCandidates.filter(p=>!used.has(p.id));
+  if(!list.length) return '<div class="note">مفيش مشاريع جديدة محتاجة كروت.</div>';
+  const scope = {supply:'توريد', installation:'تركيب', lumpsum:'توريد وتركيب'};
+  return list.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:6px 0">
+      <span><bdi dir="ltr" style="font-size:11px;color:var(--muted)">${esc(p.number)}</bdi><br>${esc(p.city||'—')} · ${esc(p.date)} · ${esc(scope[p.scope]||p.scope||'')}${p.hp?' · '+esc(p.hp)+' HP':''}</span>
+      <span style="display:flex;gap:6px"><button class="btn small" type="button" data-pfdraft="${p.id}">تجهيز كارت</button><button class="btn ghost small" type="button" data-pfdismiss="${p.id}">تجاهل</button></span>
+    </div>`).join('');
 }
 
 function renderPortfolio(){
@@ -392,7 +435,7 @@ function renderPortfolio(){
   const kpis = pf.kpis || [];
   const timeline = pf.timeline || [];
   const capabilitySteps = pf.capabilitySteps || [];
-  const projects = pf.projects || [];
+  const projects = (pf.projects || []).filter(p => p.published !== false && p.img);
   const businessCases = pf.businessCases || [];
   const roiCases = pf.roiCases || [];
   const partners = pf.partners || [];
@@ -417,7 +460,7 @@ function renderPortfolio(){
         <h3>${pf.panelTitle||''}</h3>
         <div class="note">${pf.panelNote||''}</div>
         <div class="portfolio-kpis">
-          ${kpis.map(k=>`<div class="portfolio-kpi"><div class="v">${k.v}</div><div class="l">${k.l}</div></div>`).join('')}
+          ${kpis.map(k=>`<div class="portfolio-kpi"><div class="v">${pfKpiValue(k)}</div><div class="l">${k.l}</div></div>`).join('')}
         </div>
       </div>
     </div>
@@ -2786,7 +2829,7 @@ ${(function(){
         <thead><tr><th>القيمة</th><th>الوصف</th><th></th></tr></thead>
         <tbody>
           ${(adminConfig.portfolio?.kpis||[]).map((k,i)=>`<tr>
-            <td><input data-pfkpi="${i}" data-f="v" value="${k.v||''}"></td>
+            <td><input data-pfkpi="${i}" data-f="v" value="${k.v||''}" ${k.auto?'disabled title="بيتحسب تلقائيًا من مشاريع النظام"':''}>${k.auto?'<div class="note">تلقائي من النظام</div>':''}</td>
             <td><input data-pfkpi="${i}" data-f="l" value="${k.l||''}"></td>
             <td class="op"><button class="btn danger small" data-delpfkpi="${i}">✕</button></td>
           </tr>`).join('')}
@@ -2841,6 +2884,7 @@ ${(function(){
             <b>مشروع ${i+1}</b>
             <button class="btn danger small" data-delpfproj="${i}">🗑 حذف المشروع</button>
           </div>
+          <label style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" style="width:auto" data-pfpub="${i}" ${p.published!==false?'checked':''}> ظاهر للجمهور ${p.published===false?'<span class="tag warn">مسودة</span>':''}${!p.img?'<span class="note">(محتاج صورة عشان يظهر)</span>':''}</label>
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
             ${p.img?`<img src="${p.img}" alt="صورة مشروع البورتفوليو رقم ${i+1}" style="width:70px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`:''}
             <label class="btn ghost small" style="cursor:pointer">📷 ${p.img?'تغيير الصورة':'رفع صورة المشروع'}<input type="file" accept="image/*" data-pfprojimg="${i}" style="display:none"></label>
@@ -2857,6 +2901,9 @@ ${(function(){
           <input data-pfproj="${i}" data-f="tags" value="${(p.tags||[]).join(', ')}">
         </div>`).join('')}
       <button class="btn ghost small" data-addpfproj>+ إضافة مشروع</button>
+      <h4 style="margin:14px 0 4px">مسودات من النظام</h4>
+      <div class="note">مشاريع مكتملة لسه ملهاش كارت. "تجهيز كارت" بيعمل مسودة مخفية: ضيف الصورة وراجع التفاصيل، وعلّم "ظاهر للجمهور" واحفظ.</div>
+      ${pfDraftsHtml()}
     </div>
 
     <div style="border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:10px">

@@ -561,6 +561,22 @@ Deno.serve(async (req: Request) => {
     }
 
     // ================= قيمة عقد المشروع والمفوتر منه (لنافذة الفاتورة) =================
+    if (a === "tasks-portfolio-candidates") {
+      // مشاريع مكتملة تصلح كروت للبورتفوليو: مدينة وشهر وقدرة ونوع فقط (بدون اسم عميل أو قيمة)
+      if (!isAdmin(w)) deny("للأدمن فقط");
+      const rows = must(await supabase.from("projects")
+        .select("id, project_number, status, scope_type, customer_id, supply_quote_id, contract_signed_date, actual_supply_date, actual_install_date, created_at")
+        .in("status", ["supplied", "installed", "commissioned", "handed_over", "completed"]).order("id", { ascending: false }).limit(200)) as any[] || [];
+      const cids = [...new Set(rows.map((r) => r.customer_id).filter(Boolean))];
+      const qids = [...new Set(rows.map((r) => r.supply_quote_id).filter(Boolean))];
+      const cities = new Map((((cids.length ? must(await supabase.from("customers").select("id, city").in("id", cids)) : []) as any[]) || []).map((c) => [c.id, c.city]));
+      const hps = new Map((((qids.length ? must(await supabase.from("quotes").select("id, hp").in("id", qids)) : []) as any[]) || []).map((q) => [q.id, q.hp]));
+      return json({ ok: true, projects: rows.map((r) => ({
+        id: r.id, number: r.project_number, scope: r.scope_type, city: cities.get(r.customer_id) || "", hp: hps.get(r.supply_quote_id) || null,
+        date: String(r.actual_install_date || r.actual_supply_date || r.contract_signed_date || r.created_at || "").slice(0, 10),
+      })) });
+    }
+
     if (a === "tasks-project-billing") {
       if (!(isAdmin(w) || w.kind === "rep")) deny("غير مصرّح");
       const pid = Number(body.projectId);

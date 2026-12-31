@@ -685,6 +685,7 @@ function wire(){
       });
     }
 
+    pfHarvest = harvestAdminInputs; // لمسودات البورتفوليو لما تخلص تحميل
     function harvestAdminInputs(){
       document.querySelectorAll('[data-p]').forEach(inp=>{
         const i=+inp.dataset.p, f=inp.dataset.f;
@@ -751,6 +752,7 @@ function wire(){
           const i=+inp.dataset.pfproj, f=inp.dataset.f;
           pf.projects[i][f] = (f==='tags') ? inp.value.split(',').map(s=>s.trim()).filter(Boolean) : inp.value;
         });
+        document.querySelectorAll('[data-pfpub]').forEach(c=>{ pf.projects[+c.dataset.pfpub].published = c.checked; });
         document.querySelectorAll('[data-pfroi]').forEach(inp=>{
           const i=+inp.dataset.pfroi; pf.roiCases[i][inp.dataset.f] = inp.value;
         });
@@ -1348,6 +1350,15 @@ function wire(){
       const addProjBtn = document.querySelector('[data-addpfproj]');
       if(addProjBtn) addProjBtn.onclick = ()=>{ harvestAdminInputs(); pf.projects.push({hp:'',img:'',title:'',place:'',desc:'',tags:[]}); render(); };
       document.querySelectorAll('[data-delpfproj]').forEach(b=>b.onclick=()=>{ harvestAdminInputs(); pf.projects.splice(+b.dataset.delpfproj,1); render(); });
+
+      document.querySelectorAll('[data-pfdraft]').forEach(b=>b.onclick=()=>{
+        const p = (pfCandidates||[]).find(x=>x.id===+b.dataset.pfdraft); if(!p) return;
+        harvestAdminInputs();
+        (pf.projects = pf.projects||[]).push({ projectId:p.id, published:false, img:'', hp: p.hp ? p.hp+' HP' : '',
+          title:'منظومة ري زراعي بالطاقة الشمسية', place: [p.city, p.date.slice(0,4)].filter(Boolean).join(' - '), desc:'', tags:[] });
+        render();
+      });
+      document.querySelectorAll('[data-pfdismiss]').forEach(b=>b.onclick=()=>{ harvestAdminInputs(); (pf.dismissed = pf.dismissed||[]).push(+b.dataset.pfdismiss); render(); });
 
       const addRoiBtn = document.querySelector('[data-addpfroi]');
       if(addRoiBtn) addRoiBtn.onclick = ()=>{ harvestAdminInputs(); pf.roiCases.push({v:'',l:''}); render(); };
