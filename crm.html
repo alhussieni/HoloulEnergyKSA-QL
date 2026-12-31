@@ -548,6 +548,7 @@ table.tkTbl tbody tr{cursor:default;} table.tkTbl tr.tkOver td{background:#F4E4E
 <script src="assets/js/holoul-offline.js?v=20261230"></script>
 <script src="assets/js/sa-geo.js?v=20261228"></script>
 <script src="assets/js/quote-terms.js?v=20261230-2"></script>
+<script src="assets/js/quote-detailed.js?v=20261231"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#155E85">
 </head>
@@ -4251,7 +4252,7 @@ function qpPaymentHtml(fq, toggles){
   if(hasSupply && hasInstall) return `<div class="pay3">${P(T*0.4,'دفعة مقدمة 40%')}${P(T*0.3,'بعد زيارة الموقع وتحديد المساحات المطلوبة 30%')}${P(T*0.3,'بعد الأعمال المدنية وقبل توريد باقي المكونات 30%')}</div>`;
   return `<div class="pay3" style="grid-template-columns:1fr"><div><div class="p">${hasInstall?'سداد كامل مبلغ العرض':(hasSupply?'تُسدَّد كامل القيمة عند التوريد':'تُسدَّد كامل القيمة قبل التوريد')}</div></div></div>`;
 }
-function buildCustomerQuoteHtml(q, c){
+function buildCustomerQuoteHtml(q, c, detailed){
   const fq = qpFrozen(q);
   const origin = location.href.replace(/[^\/]*$/, '');
   const adj = (Number(fq.discountTotal)||0) + (Number(fq.manualDiscountAmt)||0);
@@ -4303,8 +4304,8 @@ function buildCustomerQuoteHtml(q, c){
   </div>
   <div class="card">
     <h3>تفصيل عرض السعر</h3>
-    <table class="bom"><thead><tr><th>#</th><th>المكونات</th><th>النوع</th><th>العدد</th><th>الضمان</th>${qpHasNotes?'<th>ملاحظات</th>':''}</tr></thead><tbody>${rows}</tbody></table>
-    ${adjBlock}
+    ${detailed ? quoteDetailedHtml(fq, {notes: qpNotes, discountNote: q.snapshot && q.snapshot.discountNote}) : `<table class="bom"><thead><tr><th>#</th><th>المكونات</th><th>النوع</th><th>العدد</th><th>الضمان</th>${qpHasNotes?'<th>ملاحظات</th>':''}</tr></thead><tbody>${rows}</tbody></table>
+    ${adjBlock}`}
     <div class="totalbar" style="justify-content:center"><div class="line"><div class="lbl">السعر النهائي شامل الضريبة</div><div class="big num">${qpFmt(fq.finalTotal)} ﷼</div></div></div>
     ${qpPaymentHtml(fq, q.snapshot && q.snapshot.toggles)}
     ${quoteTermsHtml(qpSysType(q) ? {materials:true, start:'approval', installWarranty:fq.items.some(it=>it.on && /تركيب/.test(it.label))} : quoteTermsOpts(q.snapshot && q.snapshot.toggles))}
@@ -4319,11 +4320,11 @@ function buildCustomerQuoteHtml(q, c){
   </div>
 </div></body></html>`;
 }
-function printCustomerQuote(q, c){
+function printCustomerQuote(q, c, detailed){
   if(!qpFrozen(q)){ toast('تفاصيل العرض ده غير محفوظة (اتحفظ قبل تفعيل حفظ التفاصيل)'); return; }
   const w = window.open('', '_blank');
   if(!w){ toast('المتصفح منع النافذة — اسمح بالنوافذ المنبثقة وجرب تاني'); return; }
-  w.document.open(); w.document.write(buildCustomerQuoteHtml(q, c)); w.document.close();
+  w.document.open(); w.document.write(buildCustomerQuoteHtml(q, c, detailed)); w.document.close();
   w.addEventListener('load', ()=>{ setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){} }, 700); });
 }
 /* ===== تعديل العرض من الـ CRM (خيار إضافي — التعديل من الحاسبة زي ما هو) =====
@@ -4357,7 +4358,8 @@ function editQuoteInCalculator(q, c){
       panelsPerStringAdjust: s.panelsPerStringAdjust || 0,
       stringsAdjust: s.stringsAdjust || 0,
       inverterPowerIncrease: s.inverterPowerIncrease || 0,
-      itemNotes: s.itemNotes || undefined
+      itemNotes: s.itemNotes || undefined,
+      discountNote: s.discountNote || undefined
     }
   };
   try{ localStorage.setItem(CRM_EDIT_HANDOFF_KEY, JSON.stringify(payload)); }
@@ -4648,6 +4650,7 @@ function openQuoteDetail(q, c, all){
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn small" id="qdPrintBtn" ${fq?'':'disabled style="opacity:.45;cursor:not-allowed;"'}>🖨️ طباعة بشكل العميل</button>
+          ${SESSION && SESSION.role === 'admin' && fq && !qpSysType(q) ? '<button type="button" class="btn small ghost" id="qdPrintDetBtn">🧾 طباعة تفصيلية</button>' : ''}
           <button type="button" class="btn small" id="qdEditBtn" title="يفتح الحاسبة بالعرض ده محمّل، وأي طباعة بعد التعديل بتتحفظ كمراجعة جديدة (R1, R2...)" ${qpEditable(q)?'':'disabled style="opacity:.45;cursor:not-allowed;"'}>✏️ تعديل (مراجعة جديدة)</button>
           ${SESSION && SESSION.role === 'admin' ? '<button type="button" class="btn small" id="qdFinBtn" style="background:#0B7A66;">💰 التكاليف والهامش</button>' : ''}
           ${c && c.id && c.phone ? '<button type="button" class="btn small" id="qdNewBtn">➕ عرض جديد لنفس العميل</button>' : ''}
@@ -4673,6 +4676,7 @@ function openQuoteDetail(q, c, all){
   ov.querySelectorAll('.qdRev').forEach(b=>b.addEventListener('click', ()=>{ const x = (all||[]).find(y=>String(y.id)===b.dataset.qid); if(x) openQuoteDetail(x, c, all); }));
   const pb = ov.querySelector('#qdPrintBtn');
   if(fq) pb.addEventListener('click', ()=>printCustomerQuote(q, c));
+  const db_ = ov.querySelector('#qdPrintDetBtn'); if(db_) db_.addEventListener('click', ()=>printCustomerQuote(q, c, true));
   const fb = ov.querySelector('#qdFinBtn'); if(fb) fb.addEventListener('click', ()=>openQuoteFinancials(q, c));
   const nb = ov.querySelector('#qdNewBtn'); if(nb) nb.addEventListener('click', ()=>{ ov.remove(); newQuoteForCustomer(c, null); });
   const eb = ov.querySelector('#qdEditBtn');

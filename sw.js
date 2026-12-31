@@ -3,7 +3,7 @@ const V = 'holoul-shell-v5'; // غيّر الرقم مع كل نشر مهم عش
 const PRECACHE = [
   'home.html', 'login.html', 'crm.html', 'manifest.webmanifest',
   'assets/js/holoul-auth.js', 'assets/js/holoul-offline.js', 'assets/js/caller-lookup-ui.js', 'assets/js/site-header.js',
-  'assets/js/invoices-report.js', 'assets/js/customer-identity-ui.js', 'assets/js/quote-terms.js', 'assets/js/locale-fix.js', 'assets/js/project-staff.js',
+  'assets/js/invoices-report.js', 'assets/js/customer-identity-ui.js', 'assets/js/quote-terms.js', 'assets/js/quote-detailed.js', 'assets/js/locale-fix.js', 'assets/js/project-staff.js',
   'assets/css/header.css', 'assets/css/styles.css', 'assets/css/unified-font.css', 'assets/logo.png'
 ];
 self.addEventListener('install', (e) => {

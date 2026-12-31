@@ -260,6 +260,7 @@ function renderIrrigationCalc(){
 
         <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap" class="no-print">
           <button class="btn" onclick="handlePrint()">🖨️ طباعة / حفظ PDF</button>
+          ${(adminTokenMem || (typeof HoloulAuth !== 'undefined' && HoloulAuth.token('admin'))) ? '<button class="btn ghost" onclick="handlePrintDetailed()">🧾 طباعة تفصيلية (أسعار البنود)</button>' : ''}
           <button class="btn" style="background:#25D366;color:#fff" onclick="sendQuoteToClientWhatsapp()">📤 إرسال العرض للعميل (واتساب)</button>
           <button class="btn ghost" style="border-color:#25D366;color:#0B7A66" onclick="sendLeadWhatsapp()">💬 إشعار الشركة بالطلب</button>
         </div>

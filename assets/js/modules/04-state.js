@@ -474,6 +474,32 @@ async function handlePrint(){
   window.print();
   setTimeout(()=>{ document.title = originalTitle; }, 1000);
 }
+// العرض التفصيلي: أدمن فقط (التوكن بيتأكد منه السيرفر) — بيبدّل جدول المكونات وقت الطباعة بس
+function handlePrintDetailed(){
+  adminPasswordGate(async ()=>{
+    const box = () => document.getElementById('quotePrintArea');
+    if(!validateClient() || !box()) return;
+    const q = currentQuote();
+    if(!q){ alert('العرض لسه بيتحسب — جرّب بعد ثانية'); return; }
+    await Promise.race([saveLead(q), new Promise(r=>setTimeout(()=>r(null), 3000))]);
+    const area = box(), table = area && area.querySelector('table.bom'); if(!table) return;
+    const card = table.closest('.card');
+    const hidden = [table, ...card.querySelectorAll(':scope > .note')];
+    const holder = document.createElement('div');
+    holder.innerHTML = quoteDetailedHtml(q, { notes: cleanNotes(), discountNote: state.discountNote });
+    card.insertBefore(holder, table);
+    hidden.forEach(el => el.style.setProperty('display', 'none', 'important'));
+    let done = false;
+    const restore = () => { if(done) return; done = true; holder.remove(); hidden.forEach(el => el.style.removeProperty('display')); window.removeEventListener('afterprint', restore); };
+    window.addEventListener('afterprint', restore);
+    // الموبايل مبيوقفش التنفيذ وقت الطباعة — لو afterprint ما جاش، أول لمسة بعدها بترجّع العرض العادي
+    setTimeout(()=>document.addEventListener('pointerdown', restore, {once:true}), 1500);
+    const title = document.title;
+    document.title = ('تفصيلي-'+qlFileBase(q)).replace(/[\/\\?%*:|"<>]/g,'-');
+    window.print();
+    setTimeout(()=>{ document.title = title; }, 1000);
+  });
+}
 function sendLeadWhatsapp(){
   if(!validateClient()) return;
   const q = currentQuote();
