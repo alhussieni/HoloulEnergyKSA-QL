@@ -876,6 +876,15 @@ Deno.serve(async (req: Request) => {
         return cleanItem;
       });
       const items = [...quotationItems, ...cleanItems];
+      // Project invoice: its approved quote is the cost source for the database's below-cost guard
+      // (without it any discount is refused). Set by supply-api; no lines are added from it.
+      if (!sourceCalcQuoteId && !sourceQuotationId && body.costQuoteId) {
+        const { data: ct, error: ctErr } = await supabase.from("quotes").select("id, customer_id").eq("id", body.costQuoteId).maybeSingle();
+        if (ctErr) throw ctErr;
+        if (!ct || Number(ct.customer_id) !== Number(customerId)) return json({ error: "عرض السعر المعتمد لا يخص هذا العميل" }, 400);
+        sourceCalcQuoteId = ct.id;
+      }
+
       const discountTotal = round2((Number(body.discountTotal) || 0) + calcQuoteDiscount);
       const vatPercent = body.vatPercent != null ? Number(body.vatPercent) : 15;
       const lineNets = items.map((it: any) => round2(Number(it.qty) * Number(it.unitPrice) - (Number(it.discount) || 0)));

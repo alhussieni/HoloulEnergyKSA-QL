@@ -611,6 +611,7 @@ Deno.serve(async (req: Request) => {
       const fwd: Record<string, unknown> = { ...payload, action: "crm-create-pos-invoice" };
       if (body.adminToken) fwd.adminToken = body.adminToken; else fwd.token = body.token;
       delete (fwd as any).projectId;
+      fwd.costQuoteId = project.supply_quote_id || null; // cost source for the below-cost guard
       const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/invoice-api`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fwd),
       });

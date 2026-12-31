@@ -8778,7 +8778,8 @@ function invContractDistribute(){
   if(!used.length){ toast('ضيف البنود وأسعارها الأول'); return; }
   if(target <= 0){ toast('قيمة العقد اتفوترت بالفعل أو أقل من بنود عرض السعر المربوط'); return; }
   // البنود أغلى من العقد: الأسعار تفضل زي ما هي والفرق خصم مباشر
-  if(!(invContract.invoiced > 0)){
+  // الخصم محتاج تكلفة معروفة (عرض معتمد)، وإلا قاعدة البيانات بترفضه
+  if(!(invContract.invoiced > 0) && invQuoteBill){
     const sum = inv2(used.reduce((t,r) => t + inv2(r.q*r.p), 0));
     const quoteHigher = invQuoteBill && invQuoteBill.total >= invContract.remaining - 0.05;
     if(sum >= target - 0.005 || quoteHigher){
