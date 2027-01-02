@@ -177,6 +177,7 @@ function staggerIn(container, sig, step = 50, cap = 8){
 function render(){
   const _facetScroll = (document.querySelector('.facet-panel') || {}).scrollTop || 0; // نحافظ على مكان السكرول جوه لوحة التصفية بعد كل إعادة رسم
   syncHeaderRoute();
+  syncFabs();
   if(!repAuthed && !guestMode && currentView!=='admin' && currentView!=='products' && currentView!=='portfolio' && currentView!=='ready' && currentView!=='ready-detail' && currentView!=='irrigation-quick'){ app.innerHTML = renderRepLogin(); wire(); return; }
   if(guestMode && !guestRegistered && currentView!=='admin' && currentView!=='products' && currentView!=='portfolio' && currentView!=='ready' && currentView!=='ready-detail' && currentView!=='irrigation-quick'){ app.innerHTML = renderGuestRegister(); wire(); return; }
   if(currentView==='calc') app.innerHTML = renderCalc();
@@ -1843,6 +1844,14 @@ function applyHashRoute(r){
 window.addEventListener('hashchange', ()=>{ const r = parseHashRoute(); if(r) applyHashRoute(r); });
 
 /* يخلّي العنصر النشط في الهيدر والـ hash في العنوان مطابقين للشاشة الحالية (بيتنادى من render) */
+// زرّا «عرض سعر» و«واتساب» العائمين: للزائر فقط في صفحات المنتجات وعروض الأسعار
+function syncFabs(){
+  const bar = document.querySelector('.fab-bar'); if(!bar) return;
+  let staff = repAuthed || adminAuthed;
+  try{ staff = staff || !!HoloulAuth.read(); }catch(e){}
+  const pages = ['calc','feas','ready','ready-detail','products','irrigation-quick'];
+  bar.style.display = (!staff && pages.includes(currentView)) ? '' : 'none';
+}
 function syncHeaderRoute(){
   let key = null, hash = null;
   if(currentView==='calc'){
