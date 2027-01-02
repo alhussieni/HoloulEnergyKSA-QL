@@ -2298,25 +2298,18 @@ function renderAdmin(){
   const admSectionTitles = {'overview':'نظرة عامة','discounts':'الخصومات','pricing':'الأسعار والهوامش','calcs':'حاسبات الأنظمة','products':'المنتجات والكتالوج','portfolio':'البورتفوليو','leads':'قاعدة العملاء','company':'بيانات المؤسسة','security':'الحماية والنظام'};
   return `
   <div class="admin-shell">
-  <aside class="admin-sidebar no-print">
+  <aside class="admin-sidebar no-print ${admNavMobileOpen?'open':''}">
     <div class="admin-sidebar-head">
       <div class="admin-sidebar-title">لوحة التحكم</div>
       <div class="admin-sidebar-sub">${esc(companyBrand())}</div>
     </div>
-    <nav class="admin-nav">
-      <button class="admin-nav-btn ${currentAdminSection==='overview'?'active':''}" data-admsec="overview" type="button"><span class="ic">📊</span><span class="lbl">نظرة عامة</span></button>
-      <button class="admin-nav-btn ${currentAdminSection==='calcs'?'active':''}" data-admsec="calcs" type="button"><span class="ic">🧮</span><span class="lbl">حاسبات الأنظمة</span></button>
-      <button class="admin-nav-btn ${currentAdminSection==='products'?'active':''}" data-admsec="products" type="button"><span class="ic">📦</span><span class="lbl">المنتجات والكتالوج</span></button>
-      <button class="admin-nav-btn ${currentAdminSection==='portfolio'?'active':''}" data-admsec="portfolio" type="button"><span class="ic">🖼️</span><span class="lbl">البورتفوليو</span></button>
-      <button class="admin-nav-btn ${currentAdminSection==='leads'?'active':''}" data-admsec="leads" type="button"><span class="ic">📋</span><span class="lbl">قاعدة العملاء</span></button>
-      <button class="admin-nav-btn ${currentAdminSection==='company'?'active':''}" data-admsec="company" type="button"><span class="ic">🏢</span><span class="lbl">بيانات المؤسسة</span></button>
-      <button class="admin-nav-btn ${currentAdminSection==='security'?'active':''}" data-admsec="security" type="button"><span class="ic">🔒</span><span class="lbl">الحماية والنظام</span></button>
-    </nav>
+    <button type="button" class="admin-nav-toggle" id="admNavToggle" aria-expanded="${admNavMobileOpen}"><span>☰</span><span class="path" id="admNavCurrent">${admNavPath()}</span><span class="chev">▾</span></button>
+    ${admNavHtml()}
     <button class="btn ghost small full" id="adm_logout_side" style="margin-top:14px">🚪 تسجيل الخروج</button>
   </aside>
   <div class="admin-main">
     <div class="admin-topbar">
-      <div class="admin-topbar-title" id="admTopbarTitle">نظرة عامة</div>
+      <div class="admin-topbar-title" id="admTopbarTitle">${admSectionTitle(currentAdminSection)}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn small" id="admSaveTop">💾 حفظ التعديلات</button>
       </div>
@@ -2340,13 +2333,6 @@ function renderAdmin(){
 
 <section class="admsec ${currentAdminSection==='calcs'?'active':''}" data-admsec="calcs">
 <div class="admsub-shell">
-  <aside class="admsub-sidebar no-print">
-    <button class="admsub-nav-btn ${currentAdminSubSection.calcs==='pump'?'active':''}" data-admsubparent="calcs" data-admsub="pump" type="button"><span class="ic">🚜</span><span class="lbl">أنظمة البامب</span></button>
-    <button class="admsub-nav-btn ${currentAdminSubSection.calcs==='offgrid'?'active':''}" data-admsubparent="calcs" data-admsub="offgrid" type="button"><span class="ic">🔋</span><span class="lbl">حاسبة الأوف-جريد</span></button>
-    <button class="admsub-nav-btn ${currentAdminSubSection.calcs==='ongrid'?'active':''}" data-admsubparent="calcs" data-admsub="ongrid" type="button"><span class="ic">🔌</span><span class="lbl">حاسبة الأون-جريد</span></button>
-    <button class="admsub-nav-btn ${currentAdminSubSection.calcs==='cart'?'active':''}" data-admsubparent="calcs" data-admsub="cart" type="button"><span class="ic">🛒</span><span class="lbl">عروض سلة المنتجات</span></button>
-    ${adminConfig.feas ? `<button class="admsub-nav-btn ${currentAdminSubSection.calcs==='feas'?'active':''}" data-admsubparent="calcs" data-admsub="feas" type="button"><span class="ic">📊</span><span class="lbl">دراسة الجدوى</span></button>` : ''}
-  </aside>
   <div class="admsub-main">
 
   <div class="admsubsec ${currentAdminSubSection.calcs==='pump'?'active':''}" data-admsub="pump">
@@ -2469,15 +2455,6 @@ function renderAdmin(){
 
 <section class="admsec ${currentAdminSection==='products'?'active':''}" data-admsec="products">
 <div class="admsub-shell">
-  <aside class="admsub-sidebar no-print">
-    <button class="admsub-nav-btn ${currentAdminSubSection.products==='catalog'?'active':''}" data-admsubparent="products" data-admsub="catalog" type="button"><span class="ic">📋</span><span class="lbl">قائمة المنتجات</span></button>
-    <button class="admsub-nav-btn ${currentAdminSubSection.products==='panels'?'active':''}" data-admsubparent="products" data-admsub="panels" type="button"><span class="ic">☀️</span><span class="lbl">الألواح الشمسية</span></button>
-    <button class="admsub-nav-btn ${currentAdminSubSection.products==='bomimages'?'active':''}" data-admsubparent="products" data-admsub="bomimages" type="button"><span class="ic">🖼️</span><span class="lbl">صور عناصر العرض</span></button>
-    <button class="admsub-nav-btn ${currentAdminSubSection.products==='items'?'active':''}" data-admsubparent="products" data-admsub="items" type="button"><span class="ic">🏷️</span><span class="lbl">الأصناف والضمان</span></button>
-    <button class="admsub-nav-btn ${currentAdminSubSection.products==='discounts'?'active':''}" data-admsubparent="products" data-admsub="discounts" type="button"><span class="ic">💸</span><span class="lbl">الخصومات</span></button>
-    <button class="admsub-nav-btn ${currentAdminSubSection.products==='brands'?'active':''}" data-admsubparent="products" data-admsub="brands" type="button"><span class="ic">🏷️</span><span class="lbl">الماركات والشعارات</span></button>
-    <button class="admsub-nav-btn ${currentAdminSubSection.products==='ready'?'active':''}" data-admsubparent="products" data-admsub="ready" type="button"><span class="ic">🧰</span><span class="lbl">منظومات جاهزة</span></button>
-  </aside>
   <div class="admsub-main">
   ${brdStyleHtml()}
   <div class="admsubsec ${currentAdminSubSection.products==='discounts'?'active':''}" data-admsub="discounts">
@@ -2995,4 +2972,34 @@ function renderFeasAdminSection(){
     <div class="notice-row" style="margin-top:8px">${infoIcon('الأرقام دي بتظهر تلقائيًا في صفحة دراسة الجدوى بعد ما تدوس "💾 حفظ التعديلات".')}</div>
   </div>
   </div>`;
+}
+
+/* ===== قائمة لوحة التحكم: الصفحات الفرعية تحت قسمها ===== */
+// حالة القايمة بتتحفظ هنا علشان أي إعادة رسم ما تقفلهاش على المستخدم
+let admNavMobileOpen = false;
+let admNavExpanded; // undefined = القسم الحالي مفتوح، null = كله مقفول
+const ADM_NAV = [
+  ['overview','📊','نظرة عامة'],['calcs','🧮','حاسبات الأنظمة'],['products','📦','المنتجات والكتالوج'],['portfolio','🖼️','البورتفوليو'],
+  ['leads','📋','قاعدة العملاء'],['company','🏢','بيانات المؤسسة'],['security','🔒','الحماية والنظام'],
+];
+function admSubItems(sec){
+  if(sec === 'calcs') return [['pump','🚜','أنظمة البامب'],['offgrid','🔋','حاسبة الأوف-جريد'],['ongrid','🔌','حاسبة الأون-جريد'],['cart','🛒','عروض سلة المنتجات'],
+    ...(adminConfig.feas ? [['feas','📊','دراسة الجدوى']] : [])];
+  if(sec === 'products') return [['catalog','📋','قائمة المنتجات'],['panels','☀️','الألواح الشمسية'],['bomimages','🖼️','صور عناصر العرض'],['items','🏷️','الأصناف والضمان'],
+    ['discounts','💸','الخصومات'],['brands','🏷️','الماركات والشعارات'],['ready','🧰','منظومات جاهزة']];
+  return [];
+}
+function admSectionTitle(sec){ const s = ADM_NAV.find(x=>x[0]===sec); return s ? s[2] : ''; }
+function admNavPath(){
+  const sub = admSubItems(currentAdminSection).find(x=>x[0]===currentAdminSubSection[currentAdminSection]);
+  return admSectionTitle(currentAdminSection) + (sub ? ' ‹ ' + sub[2] : '');
+}
+function admNavHtml(){
+  return `<nav class="admin-nav">${ADM_NAV.map(([id,ic,lbl])=>{
+    const subs = admSubItems(id), on = currentAdminSection === id;
+    const open = admNavExpanded === undefined ? on : admNavExpanded === id;
+    return `<button class="admin-nav-btn ${on?'active':''}" data-admsec="${id}" type="button" ${subs.length?`aria-expanded="${open}"`:''}><span class="ic">${ic}</span><span class="lbl">${lbl}</span>${subs.length?'<span class="chev">▾</span>':''}</button>${
+      subs.length ? `<div class="admin-subnav ${open?'open':''}" data-subfor="${id}">${subs.map(([sid,sic,slbl])=>
+        `<button class="admsub-nav-btn ${currentAdminSubSection[id]===sid?'active':''}" data-admsubparent="${id}" data-admsub="${sid}" type="button"><span class="ic">${sic}</span><span class="lbl">${slbl}</span></button>`).join('')}</div>` : ''}`;
+  }).join('')}</nav>`;
 }

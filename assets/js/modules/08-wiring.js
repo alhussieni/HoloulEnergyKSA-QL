@@ -598,28 +598,53 @@ function wire(){
     });
   }
   if(currentView==='admin'){
-    const admSectionTitles = {overview:'نظرة عامة',discounts:'الخصومات',pricing:'الأسعار والهوامش',calcs:'حاسبات الأنظمة',products:'المنتجات والكتالوج',portfolio:'البورتفوليو',leads:'قاعدة العملاء',reps:'إدارة المناديب',company:'بيانات المؤسسة',security:'الحماية والنظام'};
-    function goToAdminSection(id){
+    function admSyncNav(openSec){
+      admNavExpanded = openSec;
+      document.querySelectorAll('.admin-nav-btn').forEach(b=>{
+        b.classList.toggle('active', b.dataset.admsec===currentAdminSection);
+        if(b.hasAttribute('aria-expanded')) b.setAttribute('aria-expanded', String(b.dataset.admsec===openSec));
+      });
+      document.querySelectorAll('.admin-subnav').forEach(n=>n.classList.toggle('open', n.dataset.subfor===openSec));
+      const path = document.getElementById('admNavCurrent'); if(path) path.textContent = admNavPath();
+    }
+    function admCloseMobileNav(){
+      admNavMobileOpen = false;
+      const side = document.querySelector('.admin-sidebar'); if(side) side.classList.remove('open');
+      const tg = document.getElementById('admNavToggle'); if(tg) tg.setAttribute('aria-expanded','false');
+    }
+    function goToAdminSection(id, noScroll){
       if(id === 'leads'){ window.location.href = 'crm.html'; return; }
       currentAdminSection = id;
-      document.querySelectorAll('.admin-nav-btn').forEach(b=>b.classList.toggle('active', b.dataset.admsec===id));
+      admSyncNav(id);
       document.querySelectorAll('.admsec').forEach(s=>s.classList.toggle('active', s.dataset.admsec===id));
-      const t = document.getElementById('admTopbarTitle'); if(t) t.textContent = admSectionTitles[id] || id;
+      const t = document.getElementById('admTopbarTitle'); if(t) t.textContent = admSectionTitle(id) || id;
       if(id === 'company') loadCompanyAdmin();
-      const main = document.querySelector('.admin-main'); if(main) main.scrollIntoView({behavior:'smooth', block:'start'});
+      if(!noScroll){ const main = document.querySelector('.admin-main'); if(main) main.scrollIntoView({behavior:'smooth', block:'start'}); }
     }
-    document.querySelectorAll('.admin-nav-btn').forEach(b=>{ b.onclick = ()=>goToAdminSection(b.dataset.admsec); });
+    const admNavToggle = document.getElementById('admNavToggle');
+    if(admNavToggle) admNavToggle.onclick = ()=>{
+      const open = document.querySelector('.admin-sidebar').classList.toggle('open');
+      admNavMobileOpen = open;
+      admNavToggle.setAttribute('aria-expanded', String(open));
+    };
+    document.querySelectorAll('.admin-nav-btn').forEach(b=>{ b.onclick = ()=>{
+      const id = b.dataset.admsec;
+      if(!admSubItems(id).length){ admCloseMobileNav(); goToAdminSection(id); return; }
+      // قسم له صفحات فرعية: يفتح/يقفل قايمته، وعلى الموبايل تفضل القايمة مفتوحة لحد ما يختار صفحة
+      const isOpen = b.getAttribute('aria-expanded') === 'true';
+      if(id !== currentAdminSection) goToAdminSection(id, true);
+      else admSyncNav(isOpen ? null : id);
+    }; });
     document.querySelectorAll('[data-admsec-jump]').forEach(b=>{ b.onclick = ()=>{ if(b.dataset.admsubJump){ currentAdminSubSection[b.dataset.admsecJump] = b.dataset.admsubJump; render(); } goToAdminSection(b.dataset.admsecJump); }; });
     document.querySelectorAll('.admsub-nav-btn').forEach(b=>{
       b.onclick = ()=>{
         const parent = b.dataset.admsubparent, sub = b.dataset.admsub;
         currentAdminSubSection[parent] = sub;
         if(parent === 'products' && sub === 'items' && typeof prodAdmMount === 'function') prodAdmMount();
-        const shell = b.closest('.admsub-shell');
-        if(shell){
-          shell.querySelectorAll('.admsub-nav-btn').forEach(x=>x.classList.toggle('active', x.dataset.admsub===sub));
-          shell.querySelectorAll('.admsubsec').forEach(x=>x.classList.toggle('active', x.dataset.admsub===sub));
-        }
+        document.querySelectorAll(`.admsub-nav-btn[data-admsubparent="${parent}"]`).forEach(x=>x.classList.toggle('active', x.dataset.admsub===sub));
+        document.querySelectorAll(`.admsec[data-admsec="${parent}"] .admsubsec`).forEach(x=>x.classList.toggle('active', x.dataset.admsub===sub));
+        admCloseMobileNav();
+        goToAdminSection(parent);
       };
     });
     wireCompanySection();

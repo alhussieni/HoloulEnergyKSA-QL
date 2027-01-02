@@ -165,6 +165,7 @@ table.bom input.note-edit{width:100%;box-sizing:border-box;font-size:11.5px;padd
 .admin-nav-btn:hover{background:var(--sand);}
 .admin-nav-btn.active{background:linear-gradient(135deg,var(--night),var(--night-2));color:#fff;box-shadow:0 3px 10px rgba(13,52,82,.25);}
 .admin-main{flex:1;min-width:0;}
+.admin-nav-toggle{display:none;}
 .admin-topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 18px;margin-bottom:16px;box-shadow:var(--shadow-soft);position:sticky;top:88px;z-index:5;}
 .admin-topbar-title{font-family:'Cairo';font-weight:800;font-size:17px;color:var(--night);}
 .admsec{display:none;}
@@ -177,9 +178,15 @@ table.bom input.note-edit{width:100%;box-sizing:border-box;font-size:11.5px;padd
 .admin-quicklink .s{font-size:11px;color:var(--muted);margin-top:2px;}
 @media (max-width:900px){
   .admin-shell{flex-direction:column;}
-  .admin-sidebar{width:100%;position:static;box-shadow:none;}
-  .admin-nav{flex-direction:row;flex-wrap:wrap;}
-  .admin-nav-btn{width:auto;flex:1 1 auto;justify-content:center;}
+  .admin-sidebar{width:100%;flex:0 0 auto;position:static;box-shadow:none;padding:10px;}
+  .admin-main{width:100%;}
+  .admin-nav-toggle{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;background:var(--sand);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-family:'Cairo';font-weight:700;font-size:13px;color:var(--night);cursor:pointer;}
+  .admin-nav-toggle .path{flex:1;text-align:right;}
+  .admin-sidebar-title,.admin-sidebar-sub{display:none;}
+  .admin-sidebar .admin-nav-toggle{margin-top:0;}
+  .admin-sidebar .admin-nav,.admin-sidebar #adm_logout_side{display:none;}
+  .admin-sidebar.open .admin-nav{display:flex;}
+  .admin-sidebar.open #adm_logout_side{display:block;}
   .admin-topbar{position:static;}
 }
 .admtable{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px;}
@@ -211,19 +218,20 @@ table.bom input.note-edit{width:100%;box-sizing:border-box;font-size:11.5px;padd
 .fin-legend-row .val{color:var(--muted);font-size:11.5px;min-width:80px;text-align:left;}
 
 /* admin — secondary in-page sidebar for long sections (products, pricing...) */
-.admsub-shell{display:flex;gap:16px;align-items:flex-start;}
-.admsub-sidebar{width:180px;flex:0 0 180px;display:flex;flex-direction:column;gap:3px;position:sticky;top:150px;}
-.admsub-nav-btn{display:flex;align-items:center;gap:8px;width:100%;text-align:right;background:var(--card);border:1px solid var(--line);padding:9px 10px;border-radius:9px;font-family:'Cairo';font-weight:600;font-size:12px;color:var(--ink);cursor:pointer;transition:.15s;}
+.admsub-shell{display:block;}
+.admin-nav-btn .chev{margin-inline-start:auto;font-size:11px;opacity:.7;transition:transform .15s;}
+.admin-nav-btn[aria-expanded="true"] .chev{transform:rotate(180deg);}
+.admin-subnav{display:none;flex-direction:column;gap:2px;margin:2px 0 6px;margin-inline-start:18px;padding-inline-start:8px;border-inline-start:2px solid var(--line);}
+.admin-subnav.open{display:flex;}
+.admsub-nav-btn{display:flex;align-items:center;gap:8px;width:100%;text-align:right;background:transparent;border:0;padding:8px 10px;border-radius:8px;font-family:'Cairo';font-weight:600;font-size:12px;color:var(--ink);cursor:pointer;transition:.15s;}
 .admsub-nav-btn .ic{font-size:14px;width:16px;text-align:center;flex:0 0 16px;}
 .admsub-nav-btn:hover{background:var(--sand);}
-.admsub-nav-btn.active{background:var(--night);border-color:var(--night);color:#fff;}
+.admsub-nav-btn.active{background:var(--sand);color:var(--night);font-weight:800;box-shadow:inset 0 0 0 1px var(--line);}
+@media (min-width:901px){ .admin-sidebar{max-height:calc(100vh - 104px);overflow-y:auto;} }
 .admsub-main{flex:1;min-width:0;}
 .admsubsec{display:none;}
 .admsubsec.active{display:block;}
 @media (max-width:1100px){
-  .admsub-shell{flex-direction:column;}
-  .admsub-sidebar{width:100%;position:static;flex-direction:row;flex-wrap:wrap;}
-  .admsub-nav-btn{width:auto;flex:1 1 auto;justify-content:center;}
 }
 
 /* product catalog — persistent category sidebar (hybrid: sidebar + cards) */
