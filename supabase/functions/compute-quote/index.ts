@@ -1284,7 +1284,7 @@ Deno.serve(async (req: Request) => {
       "elecInstallPerPanel", "flexTubePerUnit", "hpCapacityRatio", "mc4PerUnit",
       "mechInstallPerPanel", "panelMarginPerWatt", "panels", "reactorMarkupPct", "steelPanelPerHP", "structurePriceFixed", "structurePriceRotational",
       "transportMinimum", "transportPerTrip", "vat"],
-    calcs: ["offgrid", "ongrid"],
+    calcs: ["offgrid", "ongrid", "feas"],
     products: ["bomItemImages", "productCatalog", "readyOffgridSystems", "readyOngridSystems"],
     portfolio: ["portfolio"],
   };

@@ -2345,6 +2345,7 @@ function renderAdmin(){
     <button class="admsub-nav-btn ${currentAdminSubSection.calcs==='offgrid'?'active':''}" data-admsubparent="calcs" data-admsub="offgrid" type="button"><span class="ic">🔋</span><span class="lbl">حاسبة الأوف-جريد</span></button>
     <button class="admsub-nav-btn ${currentAdminSubSection.calcs==='ongrid'?'active':''}" data-admsubparent="calcs" data-admsub="ongrid" type="button"><span class="ic">🔌</span><span class="lbl">حاسبة الأون-جريد</span></button>
     <button class="admsub-nav-btn ${currentAdminSubSection.calcs==='cart'?'active':''}" data-admsubparent="calcs" data-admsub="cart" type="button"><span class="ic">🛒</span><span class="lbl">عروض سلة المنتجات</span></button>
+    ${adminConfig.feas ? `<button class="admsub-nav-btn ${currentAdminSubSection.calcs==='feas'?'active':''}" data-admsubparent="calcs" data-admsub="feas" type="button"><span class="ic">📊</span><span class="lbl">دراسة الجدوى</span></button>` : ''}
   </aside>
   <div class="admsub-main">
 
@@ -2439,6 +2440,8 @@ function renderAdmin(){
   <div class="admsubsec ${currentAdminSubSection.calcs==='cart'?'active':''}" data-admsub="cart">
   ${renderCartExtrasAdminCard()}
   </div>
+
+  ${renderFeasAdminSection()}
 
   <div class="admsubsec ${currentAdminSubSection.calcs==='ongrid'?'active':''}" data-admsub="ongrid">
   <div class="card">
@@ -2968,3 +2971,28 @@ ${renderCompanySection()}
   `;
 }
 
+
+// الأرقام الافتراضية لدراسة الجدوى (pricing_config.data.feas)
+function renderFeasAdminSection(){
+  const F = adminConfig.feas;
+  if(!F) return '';
+  const fields = [
+    ['psh','ساعات الذروة الشمسية PSH (ساعة/يوم)','0.1'],
+    ['panelDegradationPct','تدهور كفاءة الألواح سنويًا (%)','0.05'],
+    ['gridPrice','سعر كهرباء الشبكة (﷼/kWh)','0.01'],
+    ['gridEscalationPct','تصاعد سعر الشبكة سنويًا (%)','0.5'],
+    ['dieselPrice','سعر الديزل (﷼/لتر)','0.01'],
+    ['dieselConsumptionPerKWh','استهلاك المولد (لتر/kWh)','0.01'],
+    ['dieselEscalationPct','تصاعد سعر الديزل سنويًا (%)','0.5'],
+    ['solarOMPctOfCapex','الصيانة السنوية (% من تكلفة المنظومة)','0.25'],
+  ];
+  return `<div class="admsubsec ${currentAdminSubSection.calcs==='feas'?'active':''}" data-admsub="feas">
+  <div class="card">
+    <h3>دراسة الجدوى <span class="tag">الأرقام الافتراضية</span></h3>
+    <div class="assump">
+      ${fields.map(([k,label,step])=>`<div><label>${label}</label><input type="number" min="0" step="${step}" data-feas="${k}" value="${F[k] ?? ''}"></div>`).join('')}
+    </div>
+    <div class="notice-row" style="margin-top:8px">${infoIcon('الأرقام دي بتظهر تلقائيًا في صفحة دراسة الجدوى بعد ما تدوس "💾 حفظ التعديلات".')}</div>
+  </div>
+  </div>`;
+}

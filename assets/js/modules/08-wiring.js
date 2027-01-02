@@ -826,6 +826,11 @@ function wire(){
         else if(f==='inverterModel') sys[f] = inp.value || null;
         else sys[f] = inp.value;
       });
+      // دراسة الجدوى: الخانة الفاضية أو السالبة بتسيب القيمة القديمة
+      document.querySelectorAll('[data-feas]').forEach(inp=>{
+        const v = +inp.value;
+        if(adminConfig.feas && inp.value.trim()!=='' && isFinite(v) && v>=0) adminConfig.feas[inp.dataset.feas] = v;
+      });
       const webhookEl = document.getElementById('a_webhook');
       if(webhookEl) adminConfig.leadsWebhookUrl = webhookEl.value.trim();
     }
